@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="corpo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2B2D34"/>
+      <stop offset="1" stop-color="#18191D"/>
+    </linearGradient>
+    <linearGradient id="borda" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
+    <clipPath id="recorte">
+      <rect x="100" y="100" width="824" height="824" rx="185"/>
+    </clipPath>
+  </defs>
+
+  <rect x="100" y="112" width="824" height="824" rx="185" fill="#000000" fill-opacity="0.28"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#corpo)"/>
+
+  <g clip-path="url(#recorte)">
+    <rect x="100" y="460" width="824" height="104" fill="#2F323B"/>
+  </g>
+
+  <g fill="#5C606C">
+    <rect x="184" y="272" width="44" height="40" rx="20"/>
+    <rect x="184" y="382" width="44" height="40" rx="20"/>
+    <rect x="184" y="602" width="44" height="40" rx="20"/>
+    <rect x="184" y="712" width="44" height="40" rx="20"/>
+  </g>
+  <rect x="184" y="492" width="44" height="40" rx="20" fill="#AAAEBA"/>
+
+  <rect x="280" y="268" width="150" height="48" rx="24" fill="#C678DD"/>
+  <rect x="456" y="268" width="250" height="48" rx="24" fill="#61AFEF"/>
+
+  <rect x="340" y="378" width="420" height="48" rx="24" fill="#6A737D"/>
+
+  <rect x="340" y="488" width="130" height="48" rx="24" fill="#C678DD"/>
+  <rect x="496" y="488" width="180" height="48" rx="24" fill="#98C379"/>
+  <rect x="694" y="420" width="54" height="184" rx="27" fill="#F0BE5A" fill-opacity="0.18"/>
+  <rect x="706" y="432" width="30" height="160" rx="15" fill="#F0BE5A"/>
+
+  <rect x="340" y="598" width="110" height="48" rx="24" fill="#D19A66"/>
+  <rect x="476" y="598" width="200" height="48" rx="24" fill="#D8DAE0" fill-opacity="0.75"/>
+
+  <rect x="280" y="708" width="190" height="48" rx="24" fill="#56B6C2"/>
+
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="none" stroke="url(#borda)" stroke-width="4"/>
+</svg>

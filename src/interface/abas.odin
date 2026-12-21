@@ -57,7 +57,7 @@ destruir_aba :: proc(aba: ^Aba) {
 // existir, começa um texto vazio que será gravado nesse caminho.
 // Devolve a aba aberta (ou já existente) e torna-a a atual; nil se falhou.
 abrir_aba :: proc(app: ^Aplicacao, caminho: string) -> ^Aba {
-	absoluto, erro_caminho := os.get_absolute_path(caminho, context.temp_allocator)
+	absoluto, erro_caminho := arquivos.caminho_absoluto(caminho, context.temp_allocator)
 	if erro_caminho != nil {
 		avisar(app, "caminho inválido ", caminho, ": ", os.error_string(erro_caminho))
 		return nil
@@ -188,7 +188,7 @@ salvar :: proc(app: ^Aplicacao, aba: ^Aba) -> bool {
 // Salvar com outro nome; se o destino já existe, pergunta antes.
 salvar_como :: proc(app: ^Aplicacao, caminho: string) {
 	aba := aba_atual(app)
-	absoluto, erro := os.get_absolute_path(caminho, context.temp_allocator)
+	absoluto, erro := arquivos.caminho_absoluto(caminho, context.temp_allocator)
 	if erro != nil {
 		avisar(app, "caminho inválido ", caminho, ": ", os.error_string(erro))
 		return

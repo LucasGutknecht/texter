@@ -142,6 +142,21 @@ resolver_link :: proc(caminho: string) -> string {
 	return strings.clone_from_cstring(cstring(raw_data(resolvido[:])), context.temp_allocator)
 }
 
+// Como os.get_absolute_path, mas aceita um arquivo que ainda não existe (o
+// realpath recusa): resolve a pasta, que precisa existir, e junta o nome. Assim
+// o arquivo novo já tem o caminho canônico que terá depois de salvo, e a busca
+// por aba já aberta com esse caminho continua valendo.
+caminho_absoluto :: proc(caminho: string, alocador := context.allocator) -> (absoluto: string, erro: os.Error) {
+	absoluto, erro = os.get_absolute_path(caminho, alocador)
+	if erro != .Not_Exist {
+		return
+	}
+	pasta, nome := os.split_path(caminho)
+	pasta_absoluta := os.get_absolute_path(pasta, context.temp_allocator) or_return
+	juntado, erro_juntar := os.join_path({pasta_absoluta, nome}, alocador)
+	return juntado, erro_juntar
+}
+
 @(private)
 gravar_e_fechar :: proc(arquivo: ^os.File, permissoes: os.Permissions, partes: [][]u8) -> (erro: os.Error) {
 	defer {

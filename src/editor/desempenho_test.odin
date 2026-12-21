@@ -1,0 +1,72 @@
+package editor
+
+import "core:log"
+import "core:strings"
+import "core:testing"
+import "core:time"
+
+// Só roda com -define:DESEMPENHO=true (e -o:speed, para medir o binário real):
+// odin test src/editor -o:speed -define:DESEMPENHO=true
+DESEMPENHO :: #config(DESEMPENHO, false)
+
+LINHAS_ARQUIVO_GRANDE :: 1_000_000
+LIMITE_ABERTURA :: 300 * time.Millisecond
+LIMITE_EDICAO :: 1 * time.Millisecond // por tecla, no meio do arquivo
+LIMITE_LINHAS_TELA :: 1 * time.Millisecond // ler as linhas de uma tela inteira
+EDICOES_MEDIDAS :: 2_000
+
+@(test)
+testar_desempenho_arquivo_grande :: proc(t: ^testing.T) {
+	when !DESEMPENHO {
+		return
+	}
+	conteudo := gerar_texto_grande(LINHAS_ARQUIVO_GRANDE)
+	defer delete(conteudo)
+
+	inicio := time.tick_now()
+	documento, _ := criar_documento(transmute([]u8)conteudo)
+	defer destruir_documento(&documento)
+	abertura := time.tick_since(inicio)
+	log.infof("abrir %d MB, %d linhas: %v", len(conteudo) >> 20, total_linhas(&documento.indice), abertura)
+	testing.expect(t, abertura < LIMITE_ABERTURA, "abertura acima do limite")
+
+	// Digitação no meio do arquivo: o pior caso do índice, que desloca meio milhão de inícios.
+	meio := len(conteudo) / 2
+	inicio = time.tick_now()
+	for i in 0 ..< EDICOES_MEDIDAS {
+		substituir_intervalo(&documento, meio + i, meio + i, {'x'})
+	}
+	for i := EDICOES_MEDIDAS - 1; i >= 0; i -= 1 {
+		substituir_intervalo(&documento, meio + i, meio + i + 1, nil)
+	}
+	por_edicao := time.tick_since(inicio) / (2 * EDICOES_MEDIDAS)
+	log.infof("edição no meio: %v por tecla", por_edicao)
+	testing.expect(t, por_edicao < LIMITE_EDICAO, "edição acima do limite")
+
+	// Uma linha nova no meio (o '\n' insere um início no índice).
+	inicio = time.tick_now()
+	substituir_intervalo(&documento, meio, meio, {'\n'})
+	log.infof("enter no meio: %v", time.tick_since(inicio))
+
+	rascunho := make([dynamic]u8)
+	defer delete(rascunho)
+	inicio = time.tick_now()
+	primeira := linha_de_posicao(&documento.indice, meio)
+	soma := 0
+	for linha in primeira ..< primeira + 80 {
+		soma += len(texto_linha(&documento, linha, &rascunho))
+	}
+	tela := time.tick_since(inicio)
+	log.infof("ler 80 linhas: %v (%d bytes)", tela, soma)
+	testing.expect(t, tela < LIMITE_LINHAS_TELA, "leitura de tela acima do limite")
+}
+
+gerar_texto_grande :: proc(linhas: int) -> string {
+	construtor := strings.builder_make()
+	for i in 0 ..< linhas {
+		strings.write_string(&construtor, "\tresultado := calcular_total(itens[")
+		strings.write_int(&construtor, i)
+		strings.write_string(&construtor, "], ajuste) // comentário\n")
+	}
+	return strings.to_string(construtor)
+}

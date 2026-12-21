@@ -80,3 +80,24 @@ contar_entradas :: proc(pasta: string) -> int {
 folga_teste :: proc(tamanho: int) -> int {
 	return 16
 }
+
+@(test)
+testar_caminho_absoluto_aceita_arquivo_novo :: proc(t: ^testing.T) {
+	pasta := criar_pasta_teste(t)
+	defer os.remove_all(pasta)
+	// A pasta temporária do macOS passa por um link (/var -> /private/var).
+	pasta_real, _ := os.get_absolute_path(pasta, context.temp_allocator)
+	existente := juntar(pasta, "existe.txt")
+	testing.expect_value(t, os.write_entire_file(existente, "x"), nil)
+
+	absoluto, erro := caminho_absoluto(existente, context.temp_allocator)
+	testing.expect_value(t, erro, nil)
+	testing.expect_value(t, absoluto, juntar(pasta_real, "existe.txt"))
+
+	absoluto, erro = caminho_absoluto(juntar(pasta, "novo.txt"), context.temp_allocator)
+	testing.expect_value(t, erro, nil)
+	testing.expect_value(t, absoluto, juntar(pasta_real, "novo.txt"))
+
+	_, erro = caminho_absoluto(juntar(pasta, "sem_pasta/novo.txt"), context.temp_allocator)
+	testing.expect_value(t, erro, os.Error(.Not_Exist))
+}

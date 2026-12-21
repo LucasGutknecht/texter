@@ -1,0 +1,147 @@
+# texter
+
+Editor de texto para programação, escrito em [Odin](https://odin-lang.org) com
+[raylib](https://www.raylib.com). Pequeno (o binário de produção tem cerca de
+750 KB), rápido e sem perder texto: tem abas, busca incremental, realce de
+sintaxe, cliente LSP e diário de recuperação de queda.
+
+![Abas e realce de sintaxe](docs/capturas/abas.png)
+
+## Recursos
+
+- **Buffer de lacuna** com índice de linhas: abre um arquivo de 1 milhão de
+  linhas em menos de 300 ms, e cada tecla digitada no meio dele custa menos de
+  1 ms (há um teste que mede isso).
+- **Abas**: várias abertas ao mesmo tempo, com marca (●) nas que têm alterações
+  não salvas. Também é possível arrastar arquivos para a janela.
+- **Busca incremental**, que realça todas as ocorrências enquanto você digita.
+- **Realce de sintaxe** para Odin, C/C++/Objective-C, Go, JavaScript/TypeScript,
+  Python e PHP.
+- **Servidor de linguagem (LSP)**: completar, documentação do símbolo, ir para a
+  definição e diagnósticos sublinhados no texto. Hoje vem configurado o `ols`,
+  para Odin. Se o servidor cair, ele é reiniciado até 3 vezes, com espera
+  crescente; depois disso, o editor segue sem ele.
+- **Não perde texto**:
+  - cada aba com alterações não salvas mantém um diário em disco, e depois de
+    uma queda o editor reabre o texto ao iniciar;
+  - o arquivo é gravado num temporário e trocado pelo original de forma
+    atômica;
+  - se o arquivo mudou no disco, o editor recarrega a aba ou, se ela tiver
+    alterações, pergunta o que fazer antes de sobrescrever.
+- **Leve em repouso**: só redesenha quando chega um evento (tecla, mouse ou
+  resposta do servidor de linguagem). Parado, não gasta CPU.
+- **Guia de atalhos** embutido, somente leitura (`Ctrl+H`).
+
+| Busca incremental | Completar pelo LSP |
+| --- | --- |
+| ![Busca](docs/capturas/busca.png) | ![Completar](docs/capturas/completar.png) |
+
+| Documentação do símbolo (`Cmd+K`) | Guia de atalhos (`Ctrl+H`) |
+| --- | --- |
+| ![Documentação](docs/capturas/documentacao.png) | ![Guia de atalhos](docs/capturas/guia-atalhos.png) |
+
+## Requisitos
+
+- **macOS**. O editor usa a fonte do sistema (`SFNSMono.ttf`) e o Cocoa para
+  acordar a interface quando o servidor de linguagem responde.
+- **Compilador Odin**, versão `dev-2026-12` ou mais nova. O raylib vem junto
+  com o Odin (`vendor:raylib`); não é preciso instalar mais nada.
+- **[ols](https://github.com/DanielGavin/ols)** no `PATH` (opcional), para os
+  recursos de LSP em arquivos Odin. Sem ele, o editor funciona normalmente, só
+  sem completar, documentação e diagnósticos.
+
+## Compilar e instalar
+
+```sh
+./build.sh            # desenvolvimento: bin/texter-debug, com símbolos de depuração
+./build.sh release    # produção, otimizado para tamanho: bin/texter
+./build.sh app        # produção empacotada com ícone: bin/texter.app
+./build.sh instalar   # o mesmo que app, copiado para /Applications
+```
+
+Com `instalar`, o texter aparece no Launchpad, no Spotlight e no Raycast.
+
+## Uso
+
+```sh
+bin/texter                       # abre uma aba vazia
+bin/texter main.odin util.odin   # abre cada arquivo numa aba
+```
+
+O `texter.app` instalado abre com uma aba vazia; daí, use `Cmd+O` ou arraste
+os arquivos para a janela.
+
+Comece por `Ctrl+H`, que abre o guia com todos os atalhos. No macOS, os atalhos
+usam `Cmd`; nos demais sistemas, `Ctrl` no lugar de `Cmd`. Os principais:
+
+| Atalho | Ação |
+| --- | --- |
+| `Cmd+O` / `Cmd+N` | abrir arquivo / nova aba |
+| `Cmd+S` / `Cmd+Shift+S` | salvar / salvar como |
+| `Cmd+W` | fechar a aba |
+| `Cmd+1` … `Cmd+9` | ir para a aba 1 a 9 |
+| `Cmd+Z` / `Cmd+Shift+Z` | desfazer / refazer |
+| `Cmd+C` / `Cmd+X` | copiar / recortar (sem seleção, a linha inteira) |
+| `Cmd+F`, `Cmd+G`, `Cmd+Shift+G` | buscar, próxima e anterior ocorrência |
+| `Ctrl+Espaço` | completar (LSP) |
+| `Cmd+K` | documentação do símbolo sob o cursor (LSP) |
+| `F12` ou `Cmd+clique` | ir para a definição (LSP) |
+| `Ctrl+H` | guia de atalhos |
+| `F1` | mostrar ou esconder o tempo de quadro |
+
+Ao fechar uma aba ou sair com alterações não salvas, a barra inferior pergunta
+o que fazer: `S` salva, `D` descarta e `Esc` cancela.
+
+## Configuração
+
+| O quê | Como |
+| --- | --- |
+| Fonte | variável de ambiente `TEXTER_FONTE` com o caminho de um `.ttf` monoespaçado. Sem ela, usa `/System/Library/Fonts/SFNSMono.ttf`. |
+| Servidores de linguagem | tabela `SERVIDORES` em `src/interface/servidores.odin`. A raiz do projeto é a primeira pasta acima do arquivo com `ols.json` ou `.git`. |
+| Linguagens do realce | tabela `LINGUAGENS` em `src/editor/sintaxe.odin`. |
+| Cores e tamanhos | constantes em `src/interface/tema.odin`. |
+
+## Onde ficam os dados
+
+| Arquivo | Para quê |
+| --- | --- |
+| `~/Library/Application Support/texter/recuperacao/*.diario` | diários de recuperação. Só existem enquanto há alterações não salvas e somem ao salvar ou descartar. |
+| `~/Library/Logs/texter.log` | registro de erros e avisos. Recomeça vazio quando passa de 1 MB. |
+
+O tamanho máximo de arquivo aceito é 1 GB.
+
+## Testes
+
+```sh
+odin test src/editor      # buffer, cursor, histórico, busca e sintaxe
+odin test src/arquivos    # leitura, gravação atômica e diário
+odin test src/lsp         # JSON-RPC, URIs e escritor de JSON
+
+# Conversa de verdade com o ols (precisa dele no PATH):
+odin test src/lsp -define:TESTE_OLS=true
+
+# Desempenho com 1 milhão de linhas, no binário otimizado:
+odin test src/editor -o:speed -define:DESEMPENHO=true
+```
+
+## Estrutura
+
+```text
+src/
+  main.odin      ponto de entrada
+  editor/        núcleo sem interface: buffer de lacuna, índice de linhas,
+                 cursor, histórico (desfazer/refazer), busca e realce de sintaxe
+  arquivos/      disco: leitura, gravação atômica, diário de recuperação e registro
+  lsp/           cliente LSP: processo, JSON-RPC e escritor de JSON
+  interface/     janela raylib: abas, desenho, comandos, barra de entrada,
+                 popups do LSP, fonte e tema
+recursos/        ícone (SVG e .icns), Info.plist e scripts para gerar o .icns
+docs/capturas/   imagens deste README
+```
+
+O núcleo (`editor`, `arquivos`, `lsp`) não depende do raylib e é testado
+isoladamente. Só `interface` desenha e lê o teclado.
+
+Para mudar o ícone, edite `recursos/icone.svg` e rode
+`recursos/gerar_icns.sh`, que precisa do macOS 14 ou mais novo. O `.icns`
+gerado fica versionado, para o build não depender do Swift.

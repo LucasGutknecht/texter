@@ -9,6 +9,7 @@ import rl "vendor:raylib"
 import "../editor"
 
 DIGITOS_MINIMOS_NUMERACAO :: 3
+TAMANHO_MAXIMO_NOME :: 255 // de um nome de arquivo, em bytes, no macOS e no Linux
 MARGEM_ABA :: 14
 
 area_texto :: proc(app: ^Aplicacao) -> rl.Rectangle {
@@ -103,6 +104,7 @@ desenhar :: proc(app: ^Aplicacao) {
 	desenhar_numeracao(app, area, primeira, ultima)
 	desenhar_abas(app)
 	desenhar_status(app)
+	desenhar_candidatos_caminho(app)
 	desenhar_popups(app, area)
 	if app.mostrar_desempenho {
 		desenhar_desempenho(app)
@@ -325,6 +327,9 @@ desenhar_status :: proc(app: ^Aplicacao) {
 		cor := app.entrada.sem_ocorrencia ? COR_BYTE_INVALIDO : COR_TEXTO
 		x = desenhar_texto(fonte, string(app.entrada.texto[:]), {x, y_texto}, cor)
 		rl.DrawRectangleRec({x, y + 2, LARGURA_CURSOR, altura - 4}, COR_CURSOR)
+		if eh_modo_caminho(app.entrada.modo) {
+			desenhar_contagem_candidatos(app, y_texto)
+		}
 		return
 	}
 
@@ -349,6 +354,51 @@ desenhar_status :: proc(app: ^Aplicacao) {
 		desenhar_texto(fonte, primeira_linha(diagnostico.mensagem), {x + 3 * fonte.largura, y_texto}, cor_da_severidade(diagnostico.severidade))
 	} else {
 		desenhar_texto(fonte, mensagem_atual(app), {x + 3 * fonte.largura, y_texto}, COR_AVISO)
+	}
+}
+
+// "3/120" à direita da barra: o escolhido e quantos casam com o termo.
+@(private)
+desenhar_contagem_candidatos :: proc(app: ^Aplicacao, y_texto: f32) {
+	barra := &app.entrada
+	espaco: [64]u8
+	escolhido, total: [24]u8
+	numero_escolhido := len(barra.candidatos) == 0 ? 0 : barra.selecionado + 1
+	texto := juntar_em(espaco[:],
+		strconv.write_int(escolhido[:], i64(numero_escolhido), 10), "/",
+		strconv.write_int(total[:], i64(len(barra.candidatos)), 10))
+	x := f32(rl.GetScreenWidth()) - f32(len(texto)) * app.fonte.largura - MARGEM_NUMERACAO
+	desenhar_texto(&app.fonte, texto, {x, y_texto}, COR_COMENTARIO)
+}
+
+// Lista do find-file logo acima da barra, com o escolhido sempre visível.
+@(private)
+desenhar_candidatos_caminho :: proc(app: ^Aplicacao) {
+	barra := &app.entrada
+	if !eh_modo_caminho(barra.modo) || len(barra.candidatos) == 0 {
+		return
+	}
+	fonte := &app.fonte
+	primeiro := max(barra.selecionado - ITENS_VISIVEIS_CAMINHO + 1, 0)
+	ultimo := min(primeiro + ITENS_VISIVEIS_CAMINHO, len(barra.candidatos))
+	largura := f32(rl.GetScreenWidth())
+	altura := f32(ultimo - primeiro) * fonte.altura_linha
+	topo := f32(rl.GetScreenHeight()) - altura_status(app) - altura
+	rl.DrawRectangleRec({0, topo, largura, altura}, COR_FUNDO_POPUP)
+
+	colunas := clamp(int(largura / fonte.largura) - 4, 1, TAMANHO_MAXIMO_NOME)
+	espaco: [TAMANHO_MAXIMO_NOME * 4]u8
+	for i in primeiro ..< ultimo {
+		entrada := barra.listagem.entradas[barra.candidatos[i]]
+		y := topo + f32(i - primeiro) * fonte.altura_linha
+		if i == barra.selecionado {
+			rl.DrawRectangleRec({0, y, largura, fonte.altura_linha}, COR_SELECAO)
+		}
+		y_texto := y + (fonte.altura_linha - fonte.tamanho) / 2
+		x := desenhar_texto(fonte, recortar_texto(entrada.nome, colunas, espaco[:]), {MARGEM_NUMERACAO, y_texto}, entrada.eh_pasta ? COR_TIPO : COR_TEXTO)
+		if entrada.eh_pasta {
+			desenhar_texto(fonte, "/", {x, y_texto}, COR_TIPO)
+		}
 	}
 }
 

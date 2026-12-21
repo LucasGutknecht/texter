@@ -15,6 +15,16 @@ ARQUIVOS E ABAS
   Ctrl+Tab               próxima aba (só no macOS; com Shift, a anterior)
   arrastar para a janela abrir os arquivos em abas
 
+ABRIR E SALVAR COMO (lista de arquivos, como o find-file do Emacs)
+  digitar                filtra a pasta pelo trecho depois da última /
+  Cima, Baixo            escolher (também Ctrl+N, Ctrl+P)
+  Tab                    completar com o escolhido
+  Enter                  abrir o escolhido (numa pasta, entra nela)
+  Ctrl+J                 usar o texto como está (arquivo novo)
+  Backspace após /       subir uma pasta
+  //  ou  ~/             ir para a raiz ou para a pasta pessoal
+  Esc                    fechar a barra
+
 EDIÇÃO
   Cmd+Z                  desfazer
   Cmd+Shift+Z, Cmd+Y     refazer

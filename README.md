@@ -14,6 +14,10 @@ sintaxe, cliente LSP e diário de recuperação de queda.
   1 ms (há um teste que mede isso).
 - **Abas**: várias abertas ao mesmo tempo, com marca (●) nas que têm alterações
   não salvas. Também é possível arrastar arquivos para a janela.
+- **Abrir arquivos como no Emacs**: `Cmd+O` e "salvar como" listam a pasta
+  digitada e filtram pelo trecho depois da última `/`. `Tab` completa, `Enter`
+  abre (numa pasta, entra nela), `Ctrl+J` usa o texto como está, e `//` e `~/`
+  levam à raiz e à pasta pessoal.
 - **Busca incremental**, que realça todas as ocorrências enquanto você digita.
 - **Realce de sintaxe** para Odin, C/C++/Objective-C, Go, JavaScript/TypeScript,
   Python e PHP.

@@ -104,9 +104,11 @@ executar :: proc(argumentos: []string) -> int {
 	posix.signal(.SIGPIPE, auto_cast posix.SIG_IGN)
 
 	registrador, erro_registro := arquivos.abrir_registro()
-	if erro_registro == nil {
-		context.logger = registrador
+	if erro_registro != nil {
+		registrador = context.logger
 	}
+	// Fora de bloco: no Odin, mudar o context dentro de um `if` só vale até o fim dele.
+	context.logger = registrador
 	defer if erro_registro == nil {
 		log.destroy_file_logger(registrador)
 	}

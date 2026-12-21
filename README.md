@@ -93,6 +93,28 @@ usam `Cmd`; nos demais sistemas, `Ctrl` no lugar de `Cmd`. Os principais:
 | `Ctrl+H` | guia de atalhos |
 | `F1` | mostrar ou esconder o tempo de quadro |
 
+### Abrir e salvar como
+
+`Cmd+O` e `Cmd+Shift+S` funcionam como o find-file do Emacs. A barra inferior
+começa com a pasta do arquivo atual e, acima dela, lista as entradas dessa
+pasta. O que você digita depois da última `/` filtra a lista, sem diferenciar
+maiúsculas: primeiro os nomes que começam pelo trecho, depois os que só o
+contêm. Arquivos ocultos aparecem quando o trecho começa com `.`.
+
+| Tecla | Ação |
+| --- | --- |
+| `Cima` / `Baixo` (ou `Ctrl+P` / `Ctrl+N`) | escolher na lista |
+| `Tab` | completar com o escolhido |
+| `Enter` | abrir o escolhido; numa pasta, entrar nela |
+| `Ctrl+J` | usar o texto como está (para criar um arquivo novo) |
+| `Backspace` logo após `/` | subir uma pasta |
+| `//` / `~/` | ir para a raiz / para a pasta pessoal |
+| `Esc` | fechar a barra |
+
+Se o nome que você quer criar também casa com um arquivo existente, o `Enter`
+abriria esse arquivo: use `Ctrl+J`. Em "salvar como", escolher um arquivo que
+já existe pede confirmação antes de sobrescrever.
+
 Ao fechar uma aba ou sair com alterações não salvas, a barra inferior pergunta
 o que fazer: `S` salva, `D` descarta e `Esc` cancela.
 

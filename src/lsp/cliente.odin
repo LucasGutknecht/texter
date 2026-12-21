@@ -1,8 +1,8 @@
 package lsp
 
 import "core:encoding/json"
-import "core:log"
 import "core:os"
+import "core:reflect"
 import "core:slice"
 import "core:sort"
 import "core:strings"
@@ -371,7 +371,7 @@ tratar_mensagem :: proc(cliente: ^Cliente, corpo: []u8, eventos: ^[dynamic]Event
 	valor, erro := json.parse(corpo, .JSON, true, context.temp_allocator)
 	if erro != nil {
 		// Descartada: o enquadramento é independente, então as próximas seguem válidas.
-		log.warnf("lsp %s: mensagem ilegível descartada (%v): %.200s", cliente.comando[0], erro, string(corpo))
+		registrar_aviso(cliente, erro, corpo)
 		return
 	}
 	mensagem := valor.(json.Object) or_else nil
@@ -391,6 +391,23 @@ tratar_mensagem :: proc(cliente: ^Cliente, corpo: []u8, eventos: ^[dynamic]Event
 		delete_key(&cliente.pendentes, id)
 		tratar_resposta(cliente, pedido, mensagem["result"], eventos)
 	}
+}
+
+// Trecho do corpo que vai para o registro, que basta para reconhecer a mensagem.
+TAMANHO_TRECHO_ILEGIVEL :: 200
+
+@(private)
+registrar_aviso :: proc(cliente: ^Cliente, erro: json.Error, corpo: []u8) {
+	registrador := context.logger
+	if registrador.procedure == nil || .Warning < registrador.lowest_level {
+		return
+	}
+	nome_erro, _ := reflect.enum_name_from_value(erro)
+	texto := strings.concatenate({
+		"lsp ", cliente.comando[0], ": mensagem ilegível descartada (", nome_erro, "): ",
+		string(corpo[:min(len(corpo), TAMANHO_TRECHO_ILEGIVEL)]),
+	}, context.temp_allocator)
+	registrador.procedure(registrador.data, .Warning, texto, registrador.options)
 }
 
 @(private)

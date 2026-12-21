@@ -2,7 +2,7 @@
 
 Editor de texto para programação, escrito em [Odin](https://odin-lang.org) com
 [raylib](https://www.raylib.com). Pequeno (o binário de produção tem cerca de
-750 KB), rápido e sem perder texto: tem abas, busca incremental, realce de
+600 KB), rápido e sem perder texto: tem abas, busca incremental, realce de
 sintaxe, cliente LSP e diário de recuperação de queda.
 
 ![Abas e realce de sintaxe](docs/capturas/abas.png)
@@ -141,6 +141,11 @@ docs/capturas/   imagens deste README
 
 O núcleo (`editor`, `arquivos`, `lsp`) não depende do raylib e é testado
 isoladamente. Só `interface` desenha e lê o teclado.
+
+Fora dos testes, o código não usa `core:fmt` nem `core:log`: os dois trazem o
+`reflect` e a impressão de tipos para o binário, cerca de 165 KB. Para montar
+texto, use `strings` e `strconv` (na interface, `juntar_em`); para o registro,
+`context.logger`, que aponta para o registrador de `arquivos/registro.odin`.
 
 Para mudar o ícone, edite `recursos/icone.svg` e rode
 `recursos/gerar_icns.sh`, que precisa do macOS 14 ou mais novo. O `.icns`

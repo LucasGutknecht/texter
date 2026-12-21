@@ -1,6 +1,7 @@
 package interface
 
 import "core:os"
+import "core:strconv"
 import "core:strings"
 import "core:time"
 
@@ -89,7 +90,7 @@ cliente_para :: proc(app: ^Aplicacao, comando: []string, raiz: string) -> ^lsp.C
 	}
 	cliente, erro := lsp.iniciar_cliente(comando, raiz, acordar_interface)
 	if erro != nil {
-		avisar(app, "servidor de linguagem %s não iniciou: %s", comando[0], os.error_string(erro))
+		avisar(app, "servidor de linguagem ", comando[0], " não iniciou: ", os.error_string(erro))
 		return nil
 	}
 	append(&app.clientes, cliente)
@@ -176,7 +177,7 @@ tratar_evento :: proc(app: ^Aplicacao, cliente: ^lsp.Cliente, evento: lsp.Evento
 	case lsp.Evento_Definicao:
 		receber_definicao(app, cliente, valor)
 	case lsp.Evento_Mensagem:
-		avisar(app, "%s: %s", cliente.comando[0], valor.texto)
+		avisar(app, cliente.comando[0], ": ", valor.texto)
 	case lsp.Evento_Caiu:
 		for aba in app.abas {
 			if aba.cliente == cliente {
@@ -185,9 +186,10 @@ tratar_evento :: proc(app: ^Aplicacao, cliente: ^lsp.Cliente, evento: lsp.Evento
 			}
 		}
 		if cliente.reinicios >= MAXIMO_REINICIOS {
-			avisar(app, "%s caiu %d vezes e foi desligado; o editor segue sem ele", cliente.comando[0], MAXIMO_REINICIOS + 1)
+			vezes: [4]u8
+			avisar(app, cliente.comando[0], " caiu ", strconv.write_int(vezes[:], MAXIMO_REINICIOS + 1, 10), " vezes e foi desligado; o editor segue sem ele")
 		} else {
-			avisar(app, "%s caiu; reiniciando", cliente.comando[0])
+			avisar(app, cliente.comando[0], " caiu; reiniciando")
 		}
 	}
 }
@@ -203,7 +205,7 @@ reiniciar_se_preciso :: proc(app: ^Aplicacao, cliente: ^lsp.Cliente) {
 		return
 	}
 	if erro := lsp.reiniciar_cliente(cliente); erro != nil {
-		avisar(app, "%s não reiniciou: %s", cliente.comando[0], os.error_string(erro))
+		avisar(app, cliente.comando[0], " não reiniciou: ", os.error_string(erro))
 	}
 }
 

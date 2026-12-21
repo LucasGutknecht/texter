@@ -1,7 +1,7 @@
 package interface
 
-import "core:fmt"
-import "core:log"
+import "core:os"
+import "core:strings"
 import "core:sys/posix"
 import "core:time"
 import rl "vendor:raylib"
@@ -94,7 +94,7 @@ executar :: proc(argumentos: []string) -> int {
 	rl.SetTraceLogLevel(.ERROR)
 	rl.InitWindow(LARGURA_JANELA_INICIAL, ALTURA_JANELA_INICIAL, "texter")
 	if !rl.IsWindowReady() {
-		fmt.eprintln("texter: não foi possível abrir a janela (há um monitor ativo?)")
+		os.write_string(os.stderr, "texter: não foi possível abrir a janela (há um monitor ativo?)\n")
 		return 1
 	}
 	defer rl.CloseWindow()
@@ -110,18 +110,18 @@ executar :: proc(argumentos: []string) -> int {
 	// Fora de bloco: no Odin, mudar o context dentro de um `if` só vale até o fim dele.
 	context.logger = registrador
 	defer if erro_registro == nil {
-		log.destroy_file_logger(registrador)
+		arquivos.fechar_registro(registrador)
 	}
 
 	app: Aplicacao
 	defer encerrar(&app)
 	if erro_registro != nil {
-		avisar(&app, "registro de erros indisponível: %s", arquivos.mensagem_erro(erro_registro))
+		avisar(&app, "registro de erros indisponível: ", arquivos.mensagem_erro(erro_registro))
 	}
 	aviso_fonte: string
 	app.fonte, aviso_fonte = carregar_fonte(TAMANHO_FONTE)
 	if aviso_fonte != "" {
-		avisar(&app, "%s", aviso_fonte)
+		avisar(&app, aviso_fonte)
 	}
 	preparar_recuperacao(&app)
 	for caminho in argumentos {
@@ -173,10 +173,22 @@ encerrar :: proc(app: ^Aplicacao) {
 	descarregar_fonte(&app.fonte)
 }
 
-avisar :: proc(app: ^Aplicacao, formato: string, argumentos: ..any) {
-	texto := fmt.bprintf(app.mensagem[:], formato, ..argumentos)
+avisar :: proc(app: ^Aplicacao, partes: ..string) {
+	texto := juntar_em(app.mensagem[:], ..partes)
 	app.tamanho_mensagem = len(texto)
-	log.info(texto)
+	registrador := context.logger
+	if registrador.procedure != nil && .Info >= registrador.lowest_level {
+		registrador.procedure(registrador.data, .Info, texto, registrador.options)
+	}
+}
+
+// Junta as partes no espaço dado, sem alocar; o que não couber é cortado.
+juntar_em :: proc(espaco: []u8, partes: ..string) -> string {
+	texto := strings.builder_from_bytes(espaco)
+	for parte in partes {
+		strings.write_string(&texto, parte)
+	}
+	return strings.to_string(texto)
 }
 
 mensagem_atual :: proc(app: ^Aplicacao) -> string {

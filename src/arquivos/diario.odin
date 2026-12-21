@@ -1,7 +1,6 @@
 package arquivos
 
 import "core:encoding/endian"
-import "core:fmt"
 import "core:os"
 import "core:strconv"
 import "core:strings"
@@ -37,7 +36,12 @@ pasta_recuperacao :: proc(alocador := context.allocator) -> (pasta: string, erro
 
 // `numero` distingue as abas de um mesmo processo.
 criar_diario :: proc(pasta: string, cabecalho: Cabecalho_Diario, numero: int) -> (diario: Diario, erro: Erro) {
-	nome := fmt.tprintf("%d-%d-%d%s", time.to_unix_nanoseconds(time.now()), os.get_pid(), numero, EXTENSAO_DIARIO)
+	instante, pid, ordem: [24]u8
+	nome := strings.concatenate({
+		strconv.write_int(instante[:], time.to_unix_nanoseconds(time.now()), 10), "-",
+		strconv.write_int(pid[:], i64(os.get_pid()), 10), "-",
+		strconv.write_int(ordem[:], i64(numero), 10), EXTENSAO_DIARIO,
+	}, context.temp_allocator)
 	diario.caminho = juntar_caminho({pasta, nome}, context.allocator) or_return
 	arquivo, erro_abrir := os.open(diario.caminho, {.Write, .Create, .Excl}, PERMISSOES_DIARIO)
 	if erro_abrir != nil {

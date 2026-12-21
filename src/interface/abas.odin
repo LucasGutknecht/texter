@@ -1,6 +1,5 @@
 package interface
 
-import "core:fmt"
 import "core:os"
 import "core:strings"
 import "core:time"
@@ -60,7 +59,7 @@ destruir_aba :: proc(aba: ^Aba) {
 abrir_aba :: proc(app: ^Aplicacao, caminho: string) -> ^Aba {
 	absoluto, erro_caminho := os.get_absolute_path(caminho, context.temp_allocator)
 	if erro_caminho != nil {
-		avisar(app, "caminho inválido %s: %s", caminho, os.error_string(erro_caminho))
+		avisar(app, "caminho inválido ", caminho, ": ", os.error_string(erro_caminho))
 		return nil
 	}
 	for aba, i in app.abas {
@@ -72,10 +71,10 @@ abrir_aba :: proc(app: ^Aplicacao, caminho: string) -> ^Aba {
 
 	documento, info, erro := carregar_documento(absoluto)
 	if arquivos.nao_existe(erro) {
-		avisar(app, "arquivo novo: %s", absoluto)
+		avisar(app, "arquivo novo: ", absoluto)
 	} else if erro != nil {
 		editor.destruir_documento(&documento)
-		avisar(app, "não foi possível abrir %s: %s", absoluto, arquivos.mensagem_erro(erro))
+		avisar(app, "não foi possível abrir ", absoluto, ": ", arquivos.mensagem_erro(erro))
 		return nil
 	}
 
@@ -191,7 +190,7 @@ salvar_como :: proc(app: ^Aplicacao, caminho: string) {
 	aba := aba_atual(app)
 	absoluto, erro := os.get_absolute_path(caminho, context.temp_allocator)
 	if erro != nil {
-		avisar(app, "caminho inválido %s: %s", caminho, os.error_string(erro))
+		avisar(app, "caminho inválido ", caminho, ": ", os.error_string(erro))
 		return
 	}
 	if absoluto != aba.caminho && os.exists(absoluto) {
@@ -210,7 +209,7 @@ gravar :: proc(app: ^Aplicacao, aba: ^Aba) -> bool {
 	antes, depois := editor.metades(&aba.documento.buffer)
 	info, erro := arquivos.salvar_atomico(aba.caminho, antes, depois)
 	if erro != nil {
-		avisar(app, "falha ao salvar %s: %s", aba.caminho, arquivos.mensagem_erro(erro))
+		avisar(app, "falha ao salvar ", aba.caminho, ": ", arquivos.mensagem_erro(erro))
 		return false
 	}
 	aba.info_disco = info
@@ -222,7 +221,7 @@ gravar :: proc(app: ^Aplicacao, aba: ^Aba) -> bool {
 	if aba.cliente != nil && aba.aberta_no_servidor {
 		lsp.salvar_documento(aba.cliente, aba.uri, aba.cliente.salvar_com_texto ? texto_inteiro(&aba.documento) : "")
 	}
-	avisar(app, "salvo: %s", aba.caminho)
+	avisar(app, "salvo: ", aba.caminho)
 	return true
 }
 
@@ -230,7 +229,7 @@ gravar :: proc(app: ^Aplicacao, aba: ^Aba) -> bool {
 recarregar_aba :: proc(app: ^Aplicacao, aba: ^Aba) {
 	documento, info, erro := carregar_documento(aba.caminho)
 	if erro != nil {
-		avisar(app, "não foi possível recarregar %s: %s", aba.caminho, arquivos.mensagem_erro(erro))
+		avisar(app, "não foi possível recarregar ", aba.caminho, ": ", arquivos.mensagem_erro(erro))
 		editor.destruir_documento(&documento)
 		return
 	}
@@ -266,10 +265,10 @@ verificar_foco :: proc(app: ^Aplicacao) {
 			continue
 		}
 		if editor.modificado(&aba.documento) {
-			avisar(app, "%s mudou no disco; ao salvar, será perguntado o que fazer", os.base(aba.caminho))
+			avisar(app, os.base(aba.caminho), " mudou no disco; ao salvar, será perguntado o que fazer")
 		} else {
 			recarregar_aba(app, aba)
-			avisar(app, "recarregado do disco: %s", os.base(aba.caminho))
+			avisar(app, "recarregado do disco: ", os.base(aba.caminho))
 		}
 	}
 }
@@ -292,7 +291,7 @@ processar_alteracoes :: proc(app: ^Aplicacao) {
 		consumir_alteracoes(app, aba)
 		if sincronizar && aba.diario_sem_sync {
 			if erro := arquivos.sincronizar_diario(&aba.diario); erro != nil {
-				avisar(app, "falha ao sincronizar o diário de recuperação: %s", arquivos.mensagem_erro(erro))
+				avisar(app, "falha ao sincronizar o diário de recuperação: ", arquivos.mensagem_erro(erro))
 			}
 			aba.diario_sem_sync = false
 		}
@@ -327,7 +326,7 @@ registrar_no_diario :: proc(app: ^Aplicacao, aba: ^Aba) {
 		cabecalho := arquivos.Cabecalho_Diario{aba.caminho, aba.info_disco}
 		diario, erro := arquivos.criar_diario(app.pasta_recuperacao, cabecalho, app.contador_diarios)
 		if erro != nil {
-			avisar(app, "falha ao criar o diário de recuperação: %s", arquivos.mensagem_erro(erro))
+			avisar(app, "falha ao criar o diário de recuperação: ", arquivos.mensagem_erro(erro))
 			return
 		}
 		aba.diario = diario
@@ -336,7 +335,7 @@ registrar_no_diario :: proc(app: ^Aplicacao, aba: ^Aba) {
 	registros := make([dynamic]u8, context.temp_allocator)
 	editor.codificar_alteracoes(&documento.alteracoes, &registros, aba.alteracoes_salvas)
 	if erro := arquivos.anexar_diario(&aba.diario, registros[:]); erro != nil {
-		avisar(app, "falha ao gravar o diário de recuperação: %s", arquivos.mensagem_erro(erro))
+		avisar(app, "falha ao gravar o diário de recuperação: ", arquivos.mensagem_erro(erro))
 		return
 	}
 	aba.diario_sem_sync = true
@@ -347,7 +346,7 @@ registrar_no_diario :: proc(app: ^Aplicacao, aba: ^Aba) {
 preparar_recuperacao :: proc(app: ^Aplicacao) {
 	pasta, erro := arquivos.pasta_recuperacao()
 	if erro != nil {
-		avisar(app, "sem recuperação de queda: %s", arquivos.mensagem_erro(erro))
+		avisar(app, "sem recuperação de queda: ", arquivos.mensagem_erro(erro))
 		return
 	}
 	app.pasta_recuperacao = pasta
@@ -362,7 +361,7 @@ recuperar_diario :: proc(app: ^Aplicacao, caminho_diario: string) {
 	cabecalho, registros, dados, erro := arquivos.ler_diario(caminho_diario)
 	defer delete(dados)
 	if erro != nil {
-		avisar(app, "diário ilegível mantido em %s", caminho_diario)
+		avisar(app, "diário ilegível mantido em ", caminho_diario)
 		return
 	}
 
@@ -377,7 +376,7 @@ recuperar_diario :: proc(app: ^Aplicacao, caminho_diario: string) {
 		// Reaplicar sobre um arquivo diferente do original corromperia o texto.
 		if erro != nil || info.tamanho != cabecalho.info_base.tamanho || info.modificado_em != cabecalho.info_base.modificado_em {
 			editor.destruir_documento(&documento)
-			avisar(app, "o arquivo de %s mudou; diário mantido em %s", cabecalho.caminho_base, caminho_diario)
+			avisar(app, "o arquivo de ", cabecalho.caminho_base, " mudou; diário mantido em ", caminho_diario)
 			return
 		}
 	}
@@ -403,9 +402,9 @@ recuperar_diario :: proc(app: ^Aplicacao, caminho_diario: string) {
 
 	nome := cabecalho.caminho_base == "" ? "texto sem arquivo" : os.base(cabecalho.caminho_base)
 	if validos < len(registros) {
-		avisar(app, "recuperado (parcialmente; o fim do diário estava corrompido): %s", nome)
+		avisar(app, "recuperado (parcialmente; o fim do diário estava corrompido): ", nome)
 	} else {
-		avisar(app, "recuperadas alterações não salvas: %s", nome)
+		avisar(app, "recuperadas alterações não salvas: ", nome)
 	}
 }
 
@@ -415,5 +414,5 @@ nome_da_aba :: proc(aba: ^Aba, espaco: []u8) -> string {
 		nome = NOME_GUIA_ATALHOS
 	}
 	marca := editor.modificado(&aba.documento) ? " ●" : ""
-	return fmt.bprintf(espaco, "%s%s", nome, marca)
+	return juntar_em(espaco, nome, marca)
 }

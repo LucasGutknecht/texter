@@ -1,6 +1,6 @@
 package interface
 
-import "core:fmt"
+import "core:strconv"
 import "core:strings"
 import "core:time"
 import "core:unicode/utf8"
@@ -247,7 +247,7 @@ desenhar_numeracao :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ultima
 	linha_cursor := editor.linha_de_posicao(&documento.indice, documento.cursor.posicao)
 	numero: [24]u8
 	for linha in primeira ..= ultima {
-		texto := fmt.bprint(numero[:], linha + 1)
+		texto := strconv.write_int(numero[:], i64(linha + 1), 10)
 		x := area.x - MARGEM_NUMERACAO - f32(len(texto)) * fonte.largura
 		y := y_da_linha(app, area, linha) + (fonte.altura_linha - fonte.tamanho) / 2
 		desenhar_texto(fonte, texto, {x, y}, linha == linha_cursor ? COR_NUMERACAO_ATUAL : COR_NUMERACAO)
@@ -340,7 +340,10 @@ desenhar_status :: proc(app: ^Aplicacao) {
 	marca := documento.somente_leitura ? " [somente leitura]" : ""
 
 	espaco: [1024]u8
-	esquerda := fmt.bprintf(espaco[:], "%s%s   L %d, C %d", nome, marca, linha + 1, coluna + 1)
+	numero_linha, numero_coluna: [24]u8
+	esquerda := juntar_em(espaco[:], nome, marca,
+		"   L ", strconv.write_int(numero_linha[:], i64(linha + 1), 10),
+		", C ", strconv.write_int(numero_coluna[:], i64(coluna + 1), 10))
 	x := desenhar_texto(fonte, esquerda, {MARGEM_NUMERACAO, y_texto}, COR_TEXTO_STATUS)
 	if diagnostico, achou := diagnostico_na_linha(aba, linha); achou {
 		desenhar_texto(fonte, primeira_linha(diagnostico.mensagem), {x + 3 * fonte.largura, y_texto}, cor_da_severidade(diagnostico.severidade))
@@ -353,8 +356,11 @@ desenhar_status :: proc(app: ^Aplicacao) {
 desenhar_desempenho :: proc(app: ^Aplicacao) {
 	documento := documento_atual(app)
 	espaco: [128]u8
-	milissegundos := time.duration_milliseconds(app.tempo_quadro)
-	texto := fmt.bprintf(espaco[:], "quadro %.2f ms | %d linhas | %d bytes", milissegundos, editor.total_linhas(&documento.indice), editor.tamanho_texto(documento))
+	milissegundos, linhas, tamanho: [32]u8
+	texto := juntar_em(espaco[:],
+		"quadro ", strconv.write_float(milissegundos[:], time.duration_milliseconds(app.tempo_quadro), 'f', 2, 64, {}),
+		" ms | ", strconv.write_int(linhas[:], i64(editor.total_linhas(&documento.indice)), 10),
+		" linhas | ", strconv.write_int(tamanho[:], i64(editor.tamanho_texto(documento)), 10), " bytes")
 	largura := f32(len(texto)) * app.fonte.largura
 	x := f32(rl.GetScreenWidth()) - largura - MARGEM_NUMERACAO
 	y := altura_abas(app) + 4

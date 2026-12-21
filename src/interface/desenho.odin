@@ -334,6 +334,9 @@ desenhar_status :: proc(app: ^Aplicacao) {
 	linha := editor.linha_de_posicao(&documento.indice, documento.cursor.posicao)
 	coluna := editor.coluna_visual(documento, documento.cursor.posicao)
 	nome := aba.caminho == "" ? "(sem arquivo)" : aba.caminho
+	if aba.eh_guia_atalhos {
+		nome = NOME_GUIA_ATALHOS
+	}
 	marca := documento.somente_leitura ? " [somente leitura]" : ""
 
 	espaco: [1024]u8

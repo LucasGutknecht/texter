@@ -90,6 +90,11 @@ processar_atalhos :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 		pedir_completar(app)
 		return
 	}
+	// Ctrl+H como no Emacs. Vem antes do teste de Cmd porque, fora do macOS, Ctrl é o Cmd.
+	if modificadores.controle && rl.IsKeyPressed(.H) {
+		abrir_guia_atalhos(app)
+		return
+	}
 	when ODIN_OS == .Darwin {
 		// No macOS, Ctrl+Tab não colide com o Cmd usado nos demais atalhos.
 		if (rl.IsKeyDown(.LEFT_CONTROL) || rl.IsKeyDown(.RIGHT_CONTROL)) && acionada(.TAB) {

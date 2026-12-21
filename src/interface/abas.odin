@@ -24,6 +24,7 @@ Aba :: struct {
 	versao:             int,
 	aberta_no_servidor: bool,
 	diagnosticos:       [dynamic]Diagnostico_Aba,
+	eh_guia_atalhos:    bool,
 }
 
 aba_atual :: proc(app: ^Aplicacao) -> ^Aba {
@@ -170,12 +171,12 @@ pedir_para_fechar_aba :: proc(app: ^Aplicacao, aba: ^Aba) {
 
 // Antes de gravar, confere se outro programa mudou o arquivo desde que o abrimos.
 salvar :: proc(app: ^Aplicacao, aba: ^Aba) -> bool {
-	if aba.caminho == "" {
-		abrir_barra(app, .Salvar_Como)
-		return false
-	}
 	if aba.documento.somente_leitura {
 		avisar(app, "documento somente leitura")
+		return false
+	}
+	if aba.caminho == "" {
+		abrir_barra(app, .Salvar_Como)
 		return false
 	}
 	if alterado_fora(aba) {
@@ -410,6 +411,9 @@ recuperar_diario :: proc(app: ^Aplicacao, caminho_diario: string) {
 
 nome_da_aba :: proc(aba: ^Aba, espaco: []u8) -> string {
 	nome := aba.caminho == "" ? "sem título" : os.base(aba.caminho)
+	if aba.eh_guia_atalhos {
+		nome = NOME_GUIA_ATALHOS
+	}
 	marca := editor.modificado(&aba.documento) ? " ●" : ""
 	return fmt.bprintf(espaco, "%s%s", nome, marca)
 }

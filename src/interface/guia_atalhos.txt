@@ -1,0 +1,62 @@
+Texter — guia de atalhos
+────────────────────────────────────────────────────────────────────
+Somente leitura. Ctrl+H abre este guia; Cmd+W fecha.
+No macOS, Cmd; nos demais sistemas, Ctrl no lugar de Cmd.
+
+ARQUIVOS E ABAS
+  Cmd+O                  abrir arquivo
+  Cmd+N                  nova aba
+  Cmd+S                  salvar
+  Cmd+Shift+S            salvar como
+  Cmd+W                  fechar a aba
+  Cmd+1 … Cmd+9          ir para a aba 1 a 9
+  Cmd+Shift+]            próxima aba
+  Cmd+Shift+[            aba anterior
+  Ctrl+Tab               próxima aba (só no macOS; com Shift, a anterior)
+  arrastar para a janela abrir os arquivos em abas
+
+EDIÇÃO
+  Cmd+Z                  desfazer
+  Cmd+Shift+Z, Cmd+Y     refazer
+  Cmd+C                  copiar (sem seleção: a linha inteira)
+  Cmd+X                  recortar (sem seleção: a linha inteira)
+  Cmd+V                  colar
+  Cmd+A                  selecionar tudo
+  Enter                  nova linha com a indentação da atual
+  Backspace              apagar para trás
+  Alt+Backspace          apagar a palavra para trás
+  Cmd+Backspace          apagar até o início da linha
+  Delete                 apagar para frente
+  Alt+Delete             apagar a palavra para frente
+
+MOVIMENTO E SELEÇÃO
+  Esquerda, Direita      um caractere
+  Alt+Esquerda/Direita   uma palavra
+  Cmd+Esquerda/Direita   início ou fim da linha
+  Cima, Baixo            uma linha
+  Cmd+Cima/Baixo         início ou fim do texto
+  Home, End              início ou fim da linha (com Cmd, do texto)
+  PageUp, PageDown       uma página
+  Shift + movimento      estende a seleção
+  clique duplo           seleciona a palavra
+  Shift+clique           estende a seleção até o clique
+  arrastar               seleciona
+
+BUSCA
+  Cmd+F                  buscar (incremental, enquanto digita)
+  Enter                  próxima ocorrência (com Shift, a anterior)
+  Cmd+G                  próxima ocorrência
+  Cmd+Shift+G            ocorrência anterior
+  Esc                    fechar a barra
+
+SERVIDOR DE LINGUAGEM
+  Ctrl+Espaço            completar
+  Cima, Baixo            escolher no completar
+  Enter, Tab             aceitar o completar
+  Esc                    fechar o completar ou a documentação
+  Cmd+K                  documentação do símbolo sob o cursor
+  F12, Cmd+clique        ir para a definição
+
+OUTROS
+  Ctrl+H                 este guia
+  F1                     mostrar ou esconder o tempo de quadro

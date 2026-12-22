@@ -36,8 +36,9 @@ VISÃO DE PASTA (como o dired do Emacs; age sobre a linha do cursor)
   C                      copiar (só arquivos)
   D                      apagar para sempre (pergunta antes)
   g                      reler a pasta
-  /                      filtrar pelo nome enquanto digita (Enter mantém,
-                         Esc limpa; Cima e Baixo andam pelo que sobrou)
+  /                      filtrar pelo nome enquanto digita (Cima e Baixo
+                         andam pelo que sobrou, Enter abre a entrada e
+                         mantém o filtro, Esc limpa)
   Renomear e copiar nunca sobrescrevem; um destino que é pasta recebe o
   arquivo dentro dela, como o mv e o cp.
 

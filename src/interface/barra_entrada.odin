@@ -298,7 +298,9 @@ confirmar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	case .Buscar:
 		repetir_busca(app, modificadores.shift ? .Anterior : .Proxima)
 	case .Filtrar_Pasta:
-		fechar_barra(app) // o filtro já está aplicado e continua valendo
+		// O filtro continua valendo; Enter já abre a entrada escolhida.
+		fechar_barra(app)
+		abrir_entrada(app, aba_atual(app))
 	}
 }
 

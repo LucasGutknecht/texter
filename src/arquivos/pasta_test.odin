@@ -111,3 +111,21 @@ testar_destino_dentro_da_pasta :: proc(t: ^testing.T) {
 	testing.expect_value(t, destino_dentro_da_pasta("/x/a.txt", pasta, context.temp_allocator), juntar(pasta, "a.txt"))
 	testing.expect_value(t, destino_dentro_da_pasta("/x/a.txt", juntar(pasta, "b.txt"), context.temp_allocator), juntar(pasta, "b.txt"))
 }
+
+@(test)
+testar_filtrar_por_nome :: proc(t: ^testing.T) {
+	entradas := [?]Entrada_Pasta{{nome = ".gitignore"}, {nome = "Main.odin"}, {nome = "domain.odin"}, {nome = "util.c"}}
+	visiveis := make([dynamic]int, context.temp_allocator)
+
+	filtrar_por_nome(entradas[:], "", &visiveis)
+	testing.expect_value(t, len(visiveis), 4) // sem termo, todas, ocultas inclusive
+
+	filtrar_por_nome(entradas[:], "ODIN", &visiveis)
+	testing.expect_value(t, len(visiveis), 2)
+	testing.expect_value(t, visiveis[0], 1)
+	testing.expect_value(t, visiveis[1], 2)
+
+	filtrar_por_nome(entradas[:], "git", &visiveis)
+	testing.expect_value(t, len(visiveis), 1)
+	testing.expect_value(t, visiveis[0], 0)
+}

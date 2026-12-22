@@ -198,7 +198,15 @@ desenhar_linha :: proc(app: ^Aplicacao, area: rl.Rectangle, linha: int, rascunho
 	fonte := &app.fonte
 	documento := documento_atual(app)
 	texto := editor.texto_linha(documento, linha, rascunho)
-	editor.tokens_da_linha(documento, linha, texto, tokens)
+	aba := aba_atual(app)
+	switch {
+	case eh_diretorio(aba):
+		tokens_do_diretorio(aba, linha, texto, tokens)
+	case eh_lista_locais(aba):
+		tokens_dos_locais(linha, texto, tokens)
+	case:
+		editor.tokens_da_linha(documento, linha, texto, tokens)
+	}
 	proximo_token := 0
 	y := y_da_linha(app, area, linha) + (fonte.altura_linha - fonte.tamanho) / 2
 	limite_esquerdo := area.x
@@ -345,7 +353,10 @@ desenhar_status :: proc(app: ^Aplicacao) {
 	if eh_diretorio(aba) {
 		nome = aba.diretorio
 	}
-	marca := documento.somente_leitura && !eh_diretorio(aba) ? " [somente leitura]" : ""
+	if eh_lista_locais(aba) {
+		nome = aba.raiz_locais
+	}
+	marca := documento.somente_leitura && !eh_diretorio(aba) && !eh_lista_locais(aba) ? " [somente leitura]" : ""
 
 	espaco: [1024]u8
 	numero_linha, numero_coluna: [24]u8

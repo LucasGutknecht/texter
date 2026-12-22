@@ -56,6 +56,10 @@ sintaxe, cliente LSP e diário de recuperação de queda.
 - **[ols](https://github.com/DanielGavin/ols)** no `PATH` (opcional), para os
   recursos de LSP em arquivos Odin. Sem ele, o editor funciona normalmente, só
   sem completar, documentação e diagnósticos.
+- **[Universal Ctags](https://ctags.io)** e
+  **[ag](https://github.com/ggreer/the_silver_searcher)** (opcionais), para ir
+  à definição e buscar referências sem servidor de linguagem:
+  `brew install universal-ctags the_silver_searcher`.
 
 ## Compilar e instalar
 
@@ -93,7 +97,8 @@ usam `Cmd`; nos demais sistemas, `Ctrl` no lugar de `Cmd`. Os principais:
 | `Cmd+F`, `Cmd+G`, `Cmd+Shift+G` | buscar, próxima e anterior ocorrência |
 | `Ctrl+Espaço` | completar (LSP) |
 | `Cmd+K` | documentação do símbolo sob o cursor (LSP) |
-| `F12` ou `Cmd+clique` | ir para a definição (LSP) |
+| `F12` ou `Cmd+clique` | ir para a definição (LSP; sem ele, ctags) |
+| `Shift+F12` | referências (ag) |
 | `Ctrl+H` | guia de atalhos |
 | `F1` | mostrar ou esconder o tempo de quadro |
 
@@ -137,12 +142,34 @@ As setas movem o cursor, e as teclas agem sobre a linha em que ele está:
 | `C` | copiar (só arquivos) |
 | `D` | apagar para sempre, depois de confirmar com `S` |
 | `g` | reler a pasta |
+| `/` | filtrar pelo nome enquanto digita; `Enter` mantém o filtro, `Esc` o limpa |
 
 Renomear e copiar pedem o destino na barra inferior, com a mesma lista de
 arquivos do `Cmd+O`; ali o `Enter` usa o texto digitado e o `Tab` completa.
 Nunca sobrescrevem: se o destino existe, avisam e não fazem nada, e um destino
 que é pasta recebe o arquivo dentro dela, como o `mv` e o `cp`. Apagar uma
 pasta apaga tudo o que há dentro dela; apagar um link apaga só o link.
+
+Os nomes de pasta aparecem coloridos. O filtro do `/` vale só para essa pasta
+e aparece no cabeçalho; ele continua ao reler com `g` e some ao trocar de pasta.
+
+### Definição e referências sem servidor de linguagem
+
+- **Definição (`F12`, `Cmd+clique`)**: sem servidor de linguagem para a aba, ou
+  quando ele não acha a definição, o editor procura a palavra sob o cursor no
+  arquivo `tags` mais próximo, subindo a partir da pasta do arquivo. Gere-o com
+  `ctags -R` na raiz do projeto ([Universal Ctags](https://ctags.io)). O
+  Universal Ctags não conhece Odin; neste repositório, `.ctags.d/odin.ctags`
+  ensina procs, tipos e constantes, e pode ser copiado para outros projetos. Uma
+  definição só abre direto; várias vão para a lista de resultados.
+- **Referências (`Shift+F12`)**: o [ag](https://github.com/ggreer/the_silver_searcher)
+  procura a palavra inteira, com a mesma grafia, na raiz do projeto, e respeita
+  o `.gitignore`. A busca roda em segundo plano, sem travar o editor.
+
+Os resultados abrem na aba `*locais*`, uma linha por resultado
+(`caminho:linha:coluna: texto`); `Enter` abre o local da linha do cursor. O
+editor procura o `ag` e o `ctags` no `PATH` e também em `/opt/homebrew/bin` e
+`/usr/local/bin`, que o macOS não põe no `PATH` de um app aberto pelo Finder.
 
 Ao fechar uma aba ou sair com alterações não salvas, a barra inferior pergunta
 o que fazer: `S` salva, `D` descarta e `Esc` cancela.

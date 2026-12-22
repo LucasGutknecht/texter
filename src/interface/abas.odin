@@ -27,6 +27,9 @@ Aba :: struct {
 	diretorio:          string, // não vazio: a aba mostra esta pasta (ver diretorio.odin)
 	listagem:           arquivos.Listagem_Pasta, // as entradas da pasta, na ordem das linhas
 	coluna_nome:        int, // onde os nomes começam nas linhas da pasta
+	visiveis:           [dynamic]int, // índices em listagem.entradas que passam no filtro
+	filtro:             [dynamic]u8, // termo que filtra a pasta pelo nome; vazio mostra todas
+	raiz_locais:        string, // não vazio: a aba é a lista de locais (ver navegacao.odin)
 }
 
 aba_atual :: proc(app: ^Aplicacao) -> ^Aba {
@@ -55,6 +58,9 @@ destruir_aba :: proc(aba: ^Aba) {
 	delete(aba.caminho)
 	delete(aba.diretorio)
 	arquivos.destruir_listagem(&aba.listagem)
+	delete(aba.visiveis)
+	delete(aba.filtro)
+	delete(aba.raiz_locais)
 	free(aba)
 }
 
@@ -420,6 +426,9 @@ nome_da_aba :: proc(aba: ^Aba, espaco: []u8) -> string {
 	}
 	if eh_diretorio(aba) {
 		nome = juntar_em(espaco, os.base(aba.diretorio), "/")
+	}
+	if eh_lista_locais(aba) {
+		nome = NOME_LISTA_LOCAIS
 	}
 	marca := editor.modificado(&aba.documento) ? " ●" : ""
 	return juntar_em(espaco, nome, marca)

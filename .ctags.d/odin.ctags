@@ -1,0 +1,9 @@
+# Odin para o Universal Ctags: "ctags -R" na raiz lê esta pasta sozinho.
+--langdef=Odin
+--map-Odin=+.odin
+--kinddef-Odin=p,procedure,procedures
+--kinddef-Odin=t,type,types
+--kinddef-Odin=c,constant,constants
+--regex-Odin=/^[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*::[ \t]*(#[a-z_]+[ \t]+)*proc\b/\1/p/{exclusive}
+--regex-Odin=/^[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*::[ \t]*(distinct[ \t]+)?(struct|enum|union|bit_set|bit_field)\b/\1/t/{exclusive}
+--regex-Odin=/^([A-Za-z_][A-Za-z0-9_]*)[ \t]*(:[^=:]*)?::/\1/c/

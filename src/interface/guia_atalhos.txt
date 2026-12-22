@@ -36,6 +36,8 @@ VISÃO DE PASTA (como o dired do Emacs; age sobre a linha do cursor)
   C                      copiar (só arquivos)
   D                      apagar para sempre (pergunta antes)
   g                      reler a pasta
+  /                      filtrar pelo nome enquanto digita (Enter mantém,
+                         Esc limpa)
   Renomear e copiar nunca sobrescrevem; um destino que é pasta recebe o
   arquivo dentro dela, como o mv e o cp.
 
@@ -79,7 +81,14 @@ SERVIDOR DE LINGUAGEM
   Enter, Tab             aceitar o completar
   Esc                    fechar o completar ou a documentação
   Cmd+K                  documentação do símbolo sob o cursor
-  F12, Cmd+clique        ir para a definição
+  F12, Cmd+clique        ir para a definição (sem servidor, ou se ele
+                         não achar: pelo arquivo tags do ctags)
+
+NAVEGAÇÃO SEM SERVIDOR
+  F12                    definição pelo arquivo tags mais próximo
+                         (gere com ctags -R na raiz do projeto)
+  Shift+F12              referências: o ag busca a palavra no projeto
+  Enter                  na lista de resultados, abre o local da linha
 
 OUTROS
   Ctrl+H                 este guia

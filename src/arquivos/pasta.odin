@@ -132,6 +132,17 @@ filtrar_entradas :: proc(entradas: []Entrada_Pasta, termo: string, candidatos: ^
 	}
 }
 
+// Põe em `visiveis` os índices das entradas cujo nome contém o termo, sem
+// diferenciar maiúsculas e na ordem da listagem. Ocultas também entram.
+filtrar_por_nome :: proc(entradas: []Entrada_Pasta, termo: string, visiveis: ^[dynamic]int) {
+	clear(visiveis)
+	for entrada, i in entradas {
+		if indice_sem_caixa(entrada.nome, termo) >= 0 {
+			append(visiveis, i)
+		}
+	}
+}
+
 // Atalhos do Emacs ao digitar um caminho: "//" volta para a raiz e "/~/", para
 // a pasta pessoal. Devolve o texto novo, ou ok = false se nenhum se aplica.
 aplicar_atalho_de_pasta :: proc(texto, pasta_pessoal: string, alocador := context.allocator) -> (novo: string, ok: bool) {

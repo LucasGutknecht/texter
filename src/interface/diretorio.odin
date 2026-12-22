@@ -86,6 +86,7 @@ processar_teclas_diretorio :: proc(app: ^Aplicacao, modificadores: Modificadores
 		case 'R': pedir_operacao(app, aba, .Renomear)
 		case 'C': pedir_operacao(app, aba, .Copiar)
 		case 'D': pedir_para_apagar(app, aba)
+		case '/': abrir_barra(app, .Filtrar_Pasta)
 		}
 	}
 	switch {
@@ -111,7 +112,7 @@ executar_operacao_pasta :: proc(app: ^Aplicacao, modo: Modo_Entrada, caminho: st
 		criar_arquivo_vazio(app, aba, caminho)
 	case .Renomear, .Copiar:
 		mover_ou_copiar(app, aba, modo, caminho)
-	case .Nenhum, .Abrir, .Buscar, .Salvar_Como:
+	case .Nenhum, .Abrir, .Buscar, .Salvar_Como, .Filtrar_Pasta:
 	}
 }
 
@@ -125,6 +126,20 @@ executar_apagar :: proc(app: ^Aplicacao, aba: ^Aba) {
 	recarregar_diretorio(app, aba)
 }
 
+// Mostra só as entradas cujo nome contém o termo; vazio mostra todas.
+filtrar_diretorio :: proc(app: ^Aplicacao, aba: ^Aba, termo: string) {
+	if !eh_diretorio(aba) {
+		return
+	}
+	clear(&aba.filtro)
+	append(&aba.filtro, termo)
+	arquivos.filtrar_por_nome(aba.listagem.entradas, termo, &aba.visiveis)
+	if montar_documento(app, aba) {
+		colocar_cursor_na_linha(app, aba, LINHAS_ANTES_DA_LISTAGEM)
+	}
+}
+
+// Ao trocar de pasta o filtro é esquecido; ao reler a mesma, continua valendo.
 @(private)
 mostrar_diretorio :: proc(app: ^Aplicacao, aba: ^Aba, pasta, destacar: string) {
 	listagem, erro := arquivos.listar_pasta(pasta)
@@ -132,37 +147,50 @@ mostrar_diretorio :: proc(app: ^Aplicacao, aba: ^Aba, pasta, destacar: string) {
 		avisar(app, "não foi possível listar ", pasta, ": ", os.error_string(erro))
 		return
 	}
-	texto, coluna_nome := montar_listagem(pasta, listagem.entradas)
-	documento, erro_memoria := editor.criar_documento(texto)
-	if erro_memoria != nil {
-		arquivos.destruir_listagem(&listagem)
-		avisar(app, "memória insuficiente para mostrar a pasta")
-		return
-	}
-	documento.somente_leitura = true
-
 	linha_anterior := editor.linha_de_posicao(&aba.documento.indice, aba.documento.cursor.posicao)
 	mesma_pasta := aba.diretorio == pasta
-	editor.destruir_documento(&aba.documento)
-	aba.documento = documento
 	arquivos.destruir_listagem(&aba.listagem)
 	aba.listagem = listagem
 	delete(aba.diretorio)
 	aba.diretorio = strings.clone(pasta)
-	aba.coluna_nome = coluna_nome
+	if !mesma_pasta {
+		clear(&aba.filtro)
+	}
+	arquivos.filtrar_por_nome(aba.listagem.entradas, string(aba.filtro[:]), &aba.visiveis)
+	if !montar_documento(app, aba) {
+		return
+	}
 
-	linha := LINHAS_ANTES_DA_LISTAGEM
-	if indice, achou := indice_do_nome(listagem.entradas, destacar); achou {
+	linha := mesma_pasta ? linha_anterior : LINHAS_ANTES_DA_LISTAGEM
+	if indice, achou := indice_do_nome(aba, destacar); achou {
 		linha = LINHAS_ANTES_DA_LISTAGEM + indice
-	} else if mesma_pasta {
-		linha = linha_anterior
 	}
 	colocar_cursor_na_linha(app, aba, linha)
 }
 
+// Troca o documento da aba pela listagem das entradas visíveis.
+@(private)
+montar_documento :: proc(app: ^Aplicacao, aba: ^Aba) -> bool {
+	texto, coluna_nome := montar_listagem(aba)
+	documento, erro := editor.criar_documento(texto)
+	if erro != nil {
+		// O documento antigo fica, mas já não corresponde às entradas: nenhuma
+		// operação pode agir sobre elas.
+		clear(&aba.visiveis)
+		avisar(app, "memória insuficiente para mostrar a pasta")
+		return false
+	}
+	documento.somente_leitura = true
+	editor.destruir_documento(&aba.documento)
+	aba.documento = documento
+	aba.coluna_nome = coluna_nome
+	return true
+}
+
 // O texto da aba e a coluna, em bytes, em que os nomes começam.
 @(private)
-montar_listagem :: proc(pasta: string, entradas: []arquivos.Entrada_Pasta) -> (texto: []u8, coluna_nome: int) {
+montar_listagem :: proc(aba: ^Aba) -> (texto: []u8, coluna_nome: int) {
+	pasta := aba.diretorio
 	linhas := make([dynamic]arquivos.Linha_Ls, context.temp_allocator)
 	nomes := Cache_Nomes{
 		usuarios = make([dynamic]Nome_Do_Id, context.temp_allocator),
@@ -172,8 +200,8 @@ montar_listagem :: proc(pasta: string, entradas: []arquivos.Entrada_Pasta) -> (t
 	ponto, _ := arquivos.ler_entrada(pasta, ".")
 	ponto_ponto, _ := arquivos.ler_entrada(strings.concatenate({pasta, "/.."}, context.temp_allocator), "..")
 	append(&linhas, linha_ls(ponto, &nomes, agora), linha_ls(ponto_ponto, &nomes, agora))
-	for entrada in entradas {
-		append(&linhas, linha_ls(entrada, &nomes, agora))
+	for indice in aba.visiveis {
+		append(&linhas, linha_ls(aba.listagem.entradas[indice], &nomes, agora))
 	}
 
 	larguras: arquivos.Larguras_Ls
@@ -184,6 +212,15 @@ montar_listagem :: proc(pasta: string, entradas: []arquivos.Entrada_Pasta) -> (t
 	strings.write_string(&construtor, RECUO_DIRETORIO)
 	strings.write_string(&construtor, pasta)
 	strings.write_string(&construtor, ":")
+	if len(aba.filtro) > 0 {
+		strings.write_string(&construtor, "  (filtro: ")
+		strings.write_string(&construtor, string(aba.filtro[:]))
+		strings.write_string(&construtor, ", ")
+		strings.write_int(&construtor, len(aba.visiveis))
+		strings.write_string(&construtor, " de ")
+		strings.write_int(&construtor, len(aba.listagem.entradas))
+		strings.write_string(&construtor, ")")
+	}
 	for linha in linhas {
 		strings.write_byte(&construtor, '\n')
 		strings.write_string(&construtor, RECUO_DIRETORIO)
@@ -275,13 +312,14 @@ data_local :: proc(segundos: i64) -> arquivos.Data_Hora {
 	}
 }
 
+// A posição do nome entre as entradas visíveis.
 @(private)
-indice_do_nome :: proc(entradas: []arquivos.Entrada_Pasta, nome: string) -> (int, bool) {
+indice_do_nome :: proc(aba: ^Aba, nome: string) -> (int, bool) {
 	if nome == "" {
 		return 0, false
 	}
-	for entrada, i in entradas {
-		if entrada.nome == nome {
+	for indice, i in aba.visiveis {
+		if aba.listagem.entradas[indice].nome == nome {
 			return i, true
 		}
 	}
@@ -303,7 +341,24 @@ colocar_cursor_na_linha :: proc(app: ^Aplicacao, aba: ^Aba, linha: int) {
 // O nome sob o cursor; ok = false no cabeçalho.
 @(private)
 entrada_sob_cursor :: proc(aba: ^Aba) -> (nome: string, eh_pasta, ok: bool) {
-	linha := editor.linha_de_posicao(&aba.documento.indice, aba.documento.cursor.posicao)
+	return entrada_na_linha(aba, editor.linha_de_posicao(&aba.documento.indice, aba.documento.cursor.posicao))
+}
+
+// Cabeçalho apagado e nomes de pasta coloridos, no lugar do realce de sintaxe.
+tokens_do_diretorio :: proc(aba: ^Aba, linha: int, texto: []u8, tokens: ^[dynamic]editor.Token) {
+	clear(tokens)
+	if linha == 0 {
+		append(tokens, editor.Token{0, len(texto), .Comentario})
+		return
+	}
+	nome, eh_pasta, ok := entrada_na_linha(aba, linha)
+	if ok && eh_pasta && aba.coluna_nome < len(texto) {
+		append(tokens, editor.Token{aba.coluna_nome, min(aba.coluna_nome + len(nome), len(texto)), .Chamada})
+	}
+}
+
+@(private)
+entrada_na_linha :: proc(aba: ^Aba, linha: int) -> (nome: string, eh_pasta, ok: bool) {
 	switch linha {
 	case 0:
 		return "", false, false
@@ -313,10 +368,10 @@ entrada_sob_cursor :: proc(aba: ^Aba) -> (nome: string, eh_pasta, ok: bool) {
 		return "..", true, true
 	}
 	indice := linha - LINHAS_ANTES_DA_LISTAGEM
-	if indice >= len(aba.listagem.entradas) {
+	if indice >= len(aba.visiveis) {
 		return "", false, false
 	}
-	entrada := aba.listagem.entradas[indice]
+	entrada := aba.listagem.entradas[aba.visiveis[indice]]
 	return entrada.nome, entrada.eh_pasta, true
 }
 

@@ -20,6 +20,7 @@ Modo_Entrada :: enum u8 {
 	Novo_Arquivo,
 	Renomear,
 	Copiar,
+	Filtrar_Pasta,
 }
 
 // Campo de uma linha na base da janela. Edita só no fim do texto, o que basta
@@ -47,6 +48,7 @@ ROTULOS_ENTRADA := [Modo_Entrada]string{
 	.Novo_Arquivo = "novo arquivo: ",
 	.Renomear     = "renomear para: ",
 	.Copiar       = "copiar para: ",
+	.Filtrar_Pasta = "filtrar: ",
 }
 
 destruir_barra_entrada :: proc(barra: ^Barra_Entrada) {
@@ -57,7 +59,7 @@ destruir_barra_entrada :: proc(barra: ^Barra_Entrada) {
 }
 
 eh_modo_caminho :: proc(modo: Modo_Entrada) -> bool {
-	return modo != .Nenhum && modo != .Buscar
+	return modo != .Nenhum && modo != .Buscar && modo != .Filtrar_Pasta
 }
 
 abrir_barra :: proc(app: ^Aplicacao, modo: Modo_Entrada) {
@@ -78,6 +80,8 @@ abrir_barra :: proc(app: ^Aplicacao, modo: Modo_Entrada) {
 	case .Renomear, .Copiar:
 		append(&barra.texto, app.caminho_pendente)
 		atualizar_candidatos(app)
+	case .Filtrar_Pasta:
+		append(&barra.texto, ..aba.filtro[:])
 	case .Buscar:
 		inicio, _ := editor.selecao(aba.documento.cursor)
 		barra.origem_busca = inicio
@@ -129,6 +133,9 @@ processar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	}
 
 	switch {
+	case rl.IsKeyPressed(.ESCAPE) && barra.modo == .Filtrar_Pasta:
+		fechar_barra(app)
+		filtrar_diretorio(app, aba_atual(app), "")
 	case rl.IsKeyPressed(.ESCAPE):
 		fechar_barra(app)
 	case acionada(.ENTER) || acionada(.KP_ENTER):
@@ -136,6 +143,8 @@ processar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	case mudou && barra.modo == .Buscar:
 		// Busca incremental: sempre a partir de onde a busca começou.
 		buscar(app, barra.origem_busca, .Proxima)
+	case mudou && barra.modo == .Filtrar_Pasta:
+		filtrar_diretorio(app, aba_atual(app), string(barra.texto[:]))
 	}
 }
 
@@ -244,7 +253,7 @@ concluir_caminho :: proc(app: ^Aplicacao, caminho: string) {
 		salvar_como(app, caminho)
 	case .Criar_Pasta, .Novo_Arquivo, .Renomear, .Copiar:
 		executar_operacao_pasta(app, modo, caminho)
-	case .Nenhum, .Buscar:
+	case .Nenhum, .Buscar, .Filtrar_Pasta:
 	}
 }
 
@@ -270,6 +279,8 @@ confirmar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 		}
 	case .Buscar:
 		repetir_busca(app, modificadores.shift ? .Anterior : .Proxima)
+	case .Filtrar_Pasta:
+		fechar_barra(app) // o filtro já está aplicado e continua valendo
 	}
 }
 

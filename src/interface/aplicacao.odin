@@ -62,6 +62,7 @@ Aplicacao :: struct {
 	completar:             Popup_Completar,
 	hover:                 Caixa_Hover,
 	pedido_definicao:      int,
+	busca:                 ^Busca_Externa, // busca de referências em andamento; nil se nenhuma
 	deve_sair:             bool,
 	redesenhar_logo:       bool, // há trabalho pendente: não esperar por eventos
 }
@@ -142,6 +143,7 @@ executar :: proc(argumentos: []string) -> int {
 		verificar_foco(&app)
 		processar_arquivos_soltos(&app)
 		processar_servidores(&app)
+		processar_busca(&app)
 		processar_entrada(&app)
 		processar_alteracoes(&app)
 		rl.BeginDrawing()
@@ -162,6 +164,7 @@ executar :: proc(argumentos: []string) -> int {
 // confirmação, que não deveria ocorrer) sobrevivem; os demais já foram apagados.
 @(private)
 encerrar :: proc(app: ^Aplicacao) {
+	encerrar_busca(app)
 	encerrar_servidores(app)
 	destruir_popups(app)
 	for aba in app.abas {

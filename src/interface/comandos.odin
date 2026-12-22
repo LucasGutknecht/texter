@@ -61,7 +61,7 @@ processar_entrada :: proc(app: ^Aplicacao) {
 	}
 	processar_atalhos(app, modificadores)
 	processar_movimento(app, modificadores)
-	if !processar_teclas_diretorio(app, modificadores) {
+	if !processar_teclas_diretorio(app, modificadores) && !processar_teclas_locais(app, modificadores) {
 		processar_edicao(app, modificadores)
 	}
 	processar_mouse(app, modificadores)
@@ -84,6 +84,10 @@ processar_confirmacao :: proc(app: ^Aplicacao) {
 processar_atalhos :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	if rl.IsKeyPressed(.F1) {
 		app.mostrar_desempenho = !app.mostrar_desempenho
+	}
+	if rl.IsKeyPressed(.F12) && modificadores.shift {
+		buscar_referencias(app)
+		return
 	}
 	if rl.IsKeyPressed(.F12) {
 		pedir_definicao(app)

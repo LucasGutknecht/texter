@@ -233,7 +233,7 @@ fechar_hover :: proc(app: ^Aplicacao) {
 pedir_definicao :: proc(app: ^Aplicacao) {
 	aba := aba_atual(app)
 	if aba.cliente == nil || aba.cliente.estado != .Pronto {
-		avisar(app, "sem servidor de linguagem para esta aba")
+		ir_para_definicao_por_tags(app)
 		return
 	}
 	app.contador_pedidos += 1
@@ -248,7 +248,7 @@ receber_definicao :: proc(app: ^Aplicacao, cliente: ^lsp.Cliente, evento: lsp.Ev
 	}
 	caminho, ok := lsp.caminho_de_uri(evento.uri)
 	if !evento.achou || !ok {
-		avisar(app, "definição não encontrada")
+		ir_para_definicao_por_tags(app)
 		return
 	}
 	aba := abrir_aba(app, caminho)

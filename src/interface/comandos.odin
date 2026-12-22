@@ -1,6 +1,7 @@
 package interface
 
 import "base:runtime"
+import "core:os"
 import "core:strings"
 import "core:time"
 import "core:unicode/utf8"
@@ -60,7 +61,9 @@ processar_entrada :: proc(app: ^Aplicacao) {
 	}
 	processar_atalhos(app, modificadores)
 	processar_movimento(app, modificadores)
-	processar_edicao(app, modificadores)
+	if !processar_teclas_diretorio(app, modificadores) {
+		processar_edicao(app, modificadores)
+	}
 	processar_mouse(app, modificadores)
 	atualizar_completar(app)
 	atualizar_hover(app)
@@ -118,6 +121,9 @@ processar_atalhos :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 		salvar(app, aba_atual(app))
 	case rl.IsKeyPressed(.O):
 		abrir_barra(app, .Abrir)
+	case rl.IsKeyPressed(.D):
+		aba := aba_atual(app)
+		abrir_diretorio(app, pasta_da_aba(aba), aba.caminho != "" ? os.base(aba.caminho) : "")
 	case rl.IsKeyPressed(.N):
 		nova_aba(app)
 	case rl.IsKeyPressed(.W):

@@ -5,6 +5,7 @@ No macOS, Cmd; nos demais sistemas, Ctrl no lugar de Cmd.
 
 ARQUIVOS E ABAS
   Cmd+O                  abrir arquivo
+  Cmd+D                  ver a pasta do arquivo atual (como o dired)
   Cmd+N                  nova aba
   Cmd+S                  salvar
   Cmd+Shift+S            salvar como
@@ -20,10 +21,23 @@ ABRIR E SALVAR COMO (lista de arquivos, como o find-file do Emacs)
   Cima, Baixo            escolher (também Ctrl+N, Ctrl+P)
   Tab                    completar com o escolhido
   Enter                  abrir o escolhido (numa pasta, entra nela)
-  Ctrl+J                 usar o texto como está (arquivo novo)
+  Ctrl+J                 usar o texto como está (arquivo novo; numa
+                         pasta, abre a visão da pasta)
   Backspace após /       subir uma pasta
   //  ou  ~/             ir para a raiz ou para a pasta pessoal
   Esc                    fechar a barra
+
+VISÃO DE PASTA (como o dired do Emacs; age sobre a linha do cursor)
+  Enter                  abrir o arquivo ou entrar na pasta
+  ^, Backspace           subir uma pasta
+  +                      criar uma pasta
+  N                      criar um arquivo vazio e abri-lo
+  R                      renomear ou mover
+  C                      copiar (só arquivos)
+  D                      apagar para sempre (pergunta antes)
+  g                      reler a pasta
+  Renomear e copiar nunca sobrescrevem; um destino que é pasta recebe o
+  arquivo dentro dela, como o mv e o cp.
 
 EDIÇÃO
   Cmd+Z                  desfazer

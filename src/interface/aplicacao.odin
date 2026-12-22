@@ -19,6 +19,7 @@ Acao_Confirmacao :: enum u8 {
 	Salvar_E_Fechar_Aba,
 	Fechar_Aba_Sem_Salvar,
 	Sobrescrever_Outro_Arquivo,
+	Apagar_Entrada,
 }
 
 Opcao_Confirmacao :: struct {
@@ -42,7 +43,8 @@ Aplicacao :: struct {
 	confirmacao:           Confirmacao,
 	entrada:               Barra_Entrada,
 	ultima_busca:          [dynamic]u8,
-	caminho_pendente:      string, // destino de "salvar como" aguardando confirmação
+	caminho_pendente:      string, // destino de "salvar como" ou alvo de uma operação de pasta, à espera
+	texto_pergunta:        [512]u8, // para perguntas que citam um nome
 	pasta_recuperacao:     string, // vazio se não foi possível criá-la
 	contador_diarios:      int,
 	ultima_sincronizacao:  time.Tick,
@@ -238,6 +240,8 @@ executar_confirmacao :: proc(app: ^Aplicacao, acao: Acao_Confirmacao) {
 	case .Sobrescrever_Outro_Arquivo:
 		definir_caminho(app, aba, app.caminho_pendente)
 		gravar(app, aba)
+	case .Apagar_Entrada:
+		executar_apagar(app, aba)
 	}
 }
 

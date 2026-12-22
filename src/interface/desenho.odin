@@ -342,7 +342,10 @@ desenhar_status :: proc(app: ^Aplicacao) {
 	if aba.eh_guia_atalhos {
 		nome = NOME_GUIA_ATALHOS
 	}
-	marca := documento.somente_leitura ? " [somente leitura]" : ""
+	if eh_diretorio(aba) {
+		nome = aba.diretorio
+	}
+	marca := documento.somente_leitura && !eh_diretorio(aba) ? " [somente leitura]" : ""
 
 	espaco: [1024]u8
 	numero_linha, numero_coluna: [24]u8

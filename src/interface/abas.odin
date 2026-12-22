@@ -24,6 +24,9 @@ Aba :: struct {
 	aberta_no_servidor: bool,
 	diagnosticos:       [dynamic]Diagnostico_Aba,
 	eh_guia_atalhos:    bool,
+	diretorio:          string, // não vazio: a aba mostra esta pasta (ver diretorio.odin)
+	listagem:           arquivos.Listagem_Pasta, // as entradas da pasta, na ordem das linhas
+	coluna_nome:        int, // onde os nomes começam nas linhas da pasta
 }
 
 aba_atual :: proc(app: ^Aplicacao) -> ^Aba {
@@ -50,6 +53,8 @@ destruir_aba :: proc(aba: ^Aba) {
 	delete(aba.diagnosticos)
 	delete(aba.uri)
 	delete(aba.caminho)
+	delete(aba.diretorio)
+	arquivos.destruir_listagem(&aba.listagem)
 	free(aba)
 }
 
@@ -412,6 +417,9 @@ nome_da_aba :: proc(aba: ^Aba, espaco: []u8) -> string {
 	nome := aba.caminho == "" ? "sem título" : os.base(aba.caminho)
 	if aba.eh_guia_atalhos {
 		nome = NOME_GUIA_ATALHOS
+	}
+	if eh_diretorio(aba) {
+		nome = juntar_em(espaco, os.base(aba.diretorio), "/")
 	}
 	marca := editor.modificado(&aba.documento) ? " ●" : ""
 	return juntar_em(espaco, nome, marca)

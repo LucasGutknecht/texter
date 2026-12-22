@@ -1,38 +1,42 @@
 package arquivos
 
+import "base:runtime"
 import "core:c/libc"
 import "core:os"
 import "core:strings"
+import "core:sys/posix"
 
 Entrada_Pasta :: struct {
-	nome:     string, // aponta para dentro de Listagem_Pasta.nomes
-	eh_pasta: bool,
+	nome:          string, // nome e alvo_link apontam para dentro de Listagem_Pasta.textos
+	alvo_link:     string, // vazio se não é link
+	eh_pasta:      bool, // também um link para pasta
+	modo:          u32, // st_mode: tipo e permissões
+	links:         u64,
+	dono, grupo:   u32, // uid e gid
+	tamanho:       i64,
+	modificado_em: i64, // segundos desde 1970
 }
 
-// Todos os nomes ficam num só bloco, para a listagem inteira sair com um delete.
+// Todos os textos ficam num só bloco, para a listagem inteira sair com um delete.
 Listagem_Pasta :: struct {
-	nomes:    []u8,
+	textos:   []u8,
 	entradas: []Entrada_Pasta,
 }
 
-// Lê a pasta e ordena as entradas pelo nome, sem diferenciar maiúsculas. Um
-// link para pasta conta como pasta.
+// Lê a pasta (sem "." e "..") e ordena as entradas pelo nome, sem diferenciar
+// maiúsculas.
 listar_pasta :: proc(pasta: string, alocador := context.allocator) -> (listagem: Listagem_Pasta, erro: os.Error) {
 	diretorio := os.open(pasta) or_return
 	defer os.close(diretorio)
 
 	lidas := make([dynamic]Entrada_Pasta, context.temp_allocator)
-	total_nomes := 0
 	iterador := os.read_directory_iterator_create(diretorio)
 	defer os.read_directory_iterator_destroy(&iterador)
 	for info in os.read_directory_iterator(&iterador) {
-		eh_pasta := info.type == .Directory
-		if info.type == .Symlink {
-			alvo, erro_alvo := os.stat(info.fullpath, context.temp_allocator)
-			eh_pasta = erro_alvo == nil && alvo.type == .Directory
+		// Sumiu entre a leitura da pasta e o lstat: fica de fora.
+		if entrada, ok := ler_entrada(info.fullpath, info.name); ok {
+			append(&lidas, entrada)
 		}
-		append(&lidas, Entrada_Pasta{strings.clone(info.name, context.temp_allocator), eh_pasta})
-		total_nomes += len(info.name)
 	}
 	if _, erro_leitura := os.read_directory_iterator_error(&iterador); erro_leitura != nil {
 		return {}, erro_leitura
@@ -41,20 +45,64 @@ listar_pasta :: proc(pasta: string, alocador := context.allocator) -> (listagem:
 	libc.qsort(raw_data(lidas), len(lidas), size_of(Entrada_Pasta), proc "c" (a, b: rawptr) -> libc.int {
 		return libc.int(comparar_sem_caixa((^Entrada_Pasta)(a).nome, (^Entrada_Pasta)(b).nome))
 	})
+	return guardar_listagem(lidas[:], alocador)
+}
 
-	listagem.nomes = make([]u8, total_nomes, alocador) or_return
+// Os dados do lstat do caminho, com o nome dado; os textos ficam no temp_allocator.
+ler_entrada :: proc(caminho, nome: string) -> (entrada: Entrada_Pasta, ok: bool) {
+	caminho_c := strings.clone_to_cstring(caminho, context.temp_allocator)
+	estado: posix.stat_t
+	if posix.lstat(caminho_c, &estado) != .OK {
+		return {}, false
+	}
+	entrada = {
+		nome = strings.clone(nome, context.temp_allocator),
+		eh_pasta = posix.S_ISDIR(estado.st_mode),
+		modo = u32(transmute(posix._mode_t)estado.st_mode),
+		links = u64(estado.st_nlink),
+		dono = u32(estado.st_uid),
+		grupo = u32(estado.st_gid),
+		tamanho = i64(estado.st_size),
+		modificado_em = i64(estado.st_mtim.tv_sec),
+	}
+	if posix.S_ISLNK(estado.st_mode) {
+		alvo: [posix.PATH_MAX]u8
+		if tamanho := posix.readlink(caminho_c, raw_data(alvo[:]), len(alvo)); tamanho > 0 {
+			entrada.alvo_link = strings.clone(string(alvo[:tamanho]), context.temp_allocator)
+		}
+		do_alvo: posix.stat_t
+		entrada.eh_pasta = posix.stat(caminho_c, &do_alvo) == .OK && posix.S_ISDIR(do_alvo.st_mode)
+	}
+	return entrada, true
+}
+
+@(private)
+guardar_listagem :: proc(lidas: []Entrada_Pasta, alocador: runtime.Allocator) -> (listagem: Listagem_Pasta, erro: os.Error) {
+	total := 0
+	for lida in lidas {
+		total += len(lida.nome) + len(lida.alvo_link)
+	}
+	listagem.textos = make([]u8, total, alocador) or_return
 	listagem.entradas = make([]Entrada_Pasta, len(lidas), alocador) or_return
 	usado := 0
 	for lida, i in lidas {
-		copy(listagem.nomes[usado:], lida.nome)
-		listagem.entradas[i] = {string(listagem.nomes[usado:][:len(lida.nome)]), lida.eh_pasta}
-		usado += len(lida.nome)
+		listagem.entradas[i] = lida
+		listagem.entradas[i].nome = guardar_texto(listagem.textos, &usado, lida.nome)
+		listagem.entradas[i].alvo_link = guardar_texto(listagem.textos, &usado, lida.alvo_link)
 	}
 	return
 }
 
+@(private)
+guardar_texto :: proc(bloco: []u8, usado: ^int, texto: string) -> string {
+	copy(bloco[usado^:], texto)
+	guardado := string(bloco[usado^:][:len(texto)])
+	usado^ += len(texto)
+	return guardado
+}
+
 destruir_listagem :: proc(listagem: ^Listagem_Pasta, alocador := context.allocator) {
-	delete(listagem.nomes, alocador)
+	delete(listagem.textos, alocador)
 	delete(listagem.entradas, alocador)
 	listagem^ = {}
 }
@@ -144,4 +192,30 @@ comparar_sem_caixa :: proc "contextless" (a, b: string) -> int {
 @(private)
 minuscula :: proc "contextless" (c: u8) -> u8 {
 	return 'A' <= c && c <= 'Z' ? c + ('a' - 'A') : c
+}
+
+// Como o lstat: um link quebrado também existe.
+existe :: proc(caminho: string) -> bool {
+	estado: posix.stat_t
+	return posix.lstat(strings.clone_to_cstring(caminho, context.temp_allocator), &estado) == .OK
+}
+
+// Apaga para sempre. Uma pasta vai com tudo o que tem dentro; um link para
+// pasta só perde o link.
+apagar_caminho :: proc(caminho: string) -> os.Error {
+	estado: posix.stat_t
+	if posix.lstat(strings.clone_to_cstring(caminho, context.temp_allocator), &estado) == .OK && posix.S_ISDIR(estado.st_mode) {
+		return os.remove_all(caminho)
+	}
+	return os.remove(caminho)
+}
+
+// Destino de mover ou copiar: numa pasta que já existe, vai para dentro dela
+// com o mesmo nome, como o mv e o cp.
+destino_dentro_da_pasta :: proc(origem, destino: string, alocador := context.allocator) -> string {
+	if !os.is_dir(destino) {
+		return strings.clone(destino, alocador)
+	}
+	juntado, _ := os.join_path({destino, os.base(origem)}, alocador)
+	return juntado
 }

@@ -16,10 +16,15 @@ testar_listar_pasta_ordena_e_marca_pastas :: proc(t: ^testing.T) {
 	defer destruir_listagem(&listagem)
 	testing.expect_value(t, erro, nil)
 	testing.expect_value(t, len(listagem.entradas), 4)
-	esperadas := [?]Entrada_Pasta{{"A.txt", false}, {"atalho", true}, {"b.txt", false}, {"src", true}}
-	for esperada, i in esperadas {
-		testing.expect_value(t, listagem.entradas[i], esperada)
+	nomes := [?]string{"A.txt", "atalho", "b.txt", "src"}
+	pastas := [?]bool{false, true, false, true}
+	for nome, i in nomes {
+		testing.expect_value(t, listagem.entradas[i].nome, nome)
+		testing.expect_value(t, listagem.entradas[i].eh_pasta, pastas[i])
 	}
+	testing.expect_value(t, listagem.entradas[1].alvo_link, juntar(pasta, "src"))
+	testing.expect_value(t, listagem.entradas[2].tamanho, 1)
+	testing.expect_value(t, listagem.entradas[0].alvo_link, "")
 }
 
 @(test)
@@ -30,7 +35,7 @@ testar_listar_pasta_inexistente :: proc(t: ^testing.T) {
 
 @(test)
 testar_filtrar_prefixo_antes_de_trecho :: proc(t: ^testing.T) {
-	entradas := [?]Entrada_Pasta{{".git", true}, {"Main.odin", false}, {"domain.odin", false}, {"util.odin", false}}
+	entradas := [?]Entrada_Pasta{{nome = ".git"}, {nome = "Main.odin"}, {nome = "domain.odin"}, {nome = "util.odin"}}
 	candidatos := make([dynamic]int, context.temp_allocator)
 
 	filtrar_entradas(entradas[:], "", &candidatos)
@@ -79,4 +84,30 @@ testar_subir_pasta :: proc(t: ^testing.T) {
 	testing.expect_value(t, subir_pasta("/a/"), "/")
 	testing.expect_value(t, subir_pasta("/"), "/")
 	testing.expect_value(t, subir_pasta("a/"), "")
+}
+
+@(test)
+testar_apagar_link_preserva_pasta_alvo :: proc(t: ^testing.T) {
+	pasta := criar_pasta_teste(t)
+	defer os.remove_all(pasta)
+	alvo := juntar(pasta, "alvo")
+	testing.expect_value(t, os.make_directory(alvo), nil)
+	testing.expect_value(t, os.write_entire_file(juntar(alvo, "dentro.txt"), "x"), nil)
+	link := juntar(pasta, "link")
+	testing.expect_value(t, os.symlink(alvo, link), nil)
+
+	testing.expect_value(t, apagar_caminho(link), nil)
+	testing.expect(t, !existe(link))
+	testing.expect(t, existe(juntar(alvo, "dentro.txt")))
+
+	testing.expect_value(t, apagar_caminho(alvo), nil)
+	testing.expect(t, !existe(alvo))
+}
+
+@(test)
+testar_destino_dentro_da_pasta :: proc(t: ^testing.T) {
+	pasta := criar_pasta_teste(t)
+	defer os.remove_all(pasta)
+	testing.expect_value(t, destino_dentro_da_pasta("/x/a.txt", pasta, context.temp_allocator), juntar(pasta, "a.txt"))
+	testing.expect_value(t, destino_dentro_da_pasta("/x/a.txt", juntar(pasta, "b.txt"), context.temp_allocator), juntar(pasta, "b.txt"))
 }

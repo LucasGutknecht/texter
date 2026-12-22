@@ -15,6 +15,11 @@ Modo_Entrada :: enum u8 {
 	Abrir,
 	Buscar,
 	Salvar_Como,
+	// Operações da visão de pasta (diretorio.odin).
+	Criar_Pasta,
+	Novo_Arquivo,
+	Renomear,
+	Copiar,
 }
 
 // Campo de uma linha na base da janela. Edita só no fim do texto, o que basta
@@ -38,6 +43,10 @@ ROTULOS_ENTRADA := [Modo_Entrada]string{
 	.Abrir       = "abrir: ",
 	.Buscar      = "buscar: ",
 	.Salvar_Como = "salvar como: ",
+	.Criar_Pasta  = "nova pasta: ",
+	.Novo_Arquivo = "novo arquivo: ",
+	.Renomear     = "renomear para: ",
+	.Copiar       = "copiar para: ",
 }
 
 destruir_barra_entrada :: proc(barra: ^Barra_Entrada) {
@@ -48,7 +57,7 @@ destruir_barra_entrada :: proc(barra: ^Barra_Entrada) {
 }
 
 eh_modo_caminho :: proc(modo: Modo_Entrada) -> bool {
-	return modo == .Abrir || modo == .Salvar_Como
+	return modo != .Nenhum && modo != .Buscar
 }
 
 abrir_barra :: proc(app: ^Aplicacao, modo: Modo_Entrada) {
@@ -59,15 +68,15 @@ abrir_barra :: proc(app: ^Aplicacao, modo: Modo_Entrada) {
 	aba := aba_atual(app)
 	switch modo {
 	case .Nenhum:
-	case .Abrir, .Salvar_Como:
-		// Começa na pasta do arquivo atual (ou na de trabalho).
-		pasta := aba.caminho != "" ? os.dir(aba.caminho) : ""
-		if pasta == "" {
-			pasta, _ = os.get_working_directory(context.temp_allocator)
-		}
+	case .Abrir, .Salvar_Como, .Criar_Pasta, .Novo_Arquivo:
+		pasta := pasta_da_aba(aba)
 		append(&barra.texto, pasta)
-		append(&barra.texto, "/")
-		listar(app, pasta)
+		if !strings.has_suffix(pasta, "/") {
+			append(&barra.texto, "/")
+		}
+		atualizar_candidatos(app)
+	case .Renomear, .Copiar:
+		append(&barra.texto, app.caminho_pendente)
 		atualizar_candidatos(app)
 	case .Buscar:
 		inicio, _ := editor.selecao(aba.documento.cursor)
@@ -223,10 +232,19 @@ candidato_escolhido :: proc(barra: ^Barra_Entrada) -> (caminho: string, eh_pasta
 concluir_caminho :: proc(app: ^Aplicacao, caminho: string) {
 	modo := app.entrada.modo
 	fechar_barra(app)
-	if modo == .Abrir {
-		abrir_aba(app, caminho)
-	} else {
+	switch modo {
+	case .Abrir:
+		// Como o find-file do Emacs numa pasta, que abre o dired.
+		if os.is_dir(caminho) {
+			abrir_diretorio(app, caminho, "")
+		} else {
+			abrir_aba(app, caminho)
+		}
+	case .Salvar_Como:
 		salvar_como(app, caminho)
+	case .Criar_Pasta, .Novo_Arquivo, .Renomear, .Copiar:
+		executar_operacao_pasta(app, modo, caminho)
+	case .Nenhum, .Buscar:
 	}
 }
 
@@ -236,6 +254,9 @@ confirmar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	texto := string(barra.texto[:])
 	switch barra.modo {
 	case .Nenhum:
+	case .Criar_Pasta, .Novo_Arquivo, .Renomear, .Copiar:
+		// O texto nomeia algo novo: Enter usa o que foi digitado, e Tab completa.
+		concluir_caminho(app, strings.clone(texto, context.temp_allocator))
 	case .Abrir, .Salvar_Como:
 		// Enter numa pasta entra nela; num arquivo, conclui. Sem candidatos, vale o texto.
 		caminho, eh_pasta, ok := candidato_escolhido(barra)

@@ -18,6 +18,9 @@ sintaxe, cliente LSP e diário de recuperação de queda.
   digitada e filtram pelo trecho depois da última `/`. `Tab` completa, `Enter`
   abre (numa pasta, entra nela), `Ctrl+J` usa o texto como está, e `//` e `~/`
   levam à raiz e à pasta pessoal.
+- **Visão de pasta como o dired do Emacs** (`Cmd+D`): a pasta numa aba, no
+  formato do `ls -lh`, com teclas para abrir, criar, renomear, copiar e apagar
+  o que está sob o cursor.
 - **Busca incremental**, que realça todas as ocorrências enquanto você digita.
 - **Realce de sintaxe** para Odin, C/C++/Objective-C, Go, JavaScript/TypeScript,
   Python e PHP.
@@ -81,6 +84,7 @@ usam `Cmd`; nos demais sistemas, `Ctrl` no lugar de `Cmd`. Os principais:
 | Atalho | Ação |
 | --- | --- |
 | `Cmd+O` / `Cmd+N` | abrir arquivo / nova aba |
+| `Cmd+D` | ver a pasta do arquivo atual |
 | `Cmd+S` / `Cmd+Shift+S` | salvar / salvar como |
 | `Cmd+W` | fechar a aba |
 | `Cmd+1` … `Cmd+9` | ir para a aba 1 a 9 |
@@ -106,7 +110,7 @@ contêm. Arquivos ocultos aparecem quando o trecho começa com `.`.
 | `Cima` / `Baixo` (ou `Ctrl+P` / `Ctrl+N`) | escolher na lista |
 | `Tab` | completar com o escolhido |
 | `Enter` | abrir o escolhido; numa pasta, entrar nela |
-| `Ctrl+J` | usar o texto como está (para criar um arquivo novo) |
+| `Ctrl+J` | usar o texto como está (para criar um arquivo novo; numa pasta, abre a visão da pasta) |
 | `Backspace` logo após `/` | subir uma pasta |
 | `//` / `~/` | ir para a raiz / para a pasta pessoal |
 | `Esc` | fechar a barra |
@@ -114,6 +118,31 @@ contêm. Arquivos ocultos aparecem quando o trecho começa com `.`.
 Se o nome que você quer criar também casa com um arquivo existente, o `Enter`
 abriria esse arquivo: use `Ctrl+J`. Em "salvar como", escolher um arquivo que
 já existe pede confirmação antes de sobrescrever.
+
+### Visão de pasta
+
+`Cmd+D` abre numa aba a pasta do arquivo atual, como o dired do Emacs, com o
+cursor no arquivo de onde você veio. Cada linha segue o formato do `ls -lh`
+(tipo e permissões, links, dono, grupo, tamanho, data e nome; um link mostra
+também o alvo). Também se chega a ela pelo `Cmd+O`, com `Ctrl+J` numa pasta.
+As setas movem o cursor, e as teclas agem sobre a linha em que ele está:
+
+| Tecla | Ação |
+| --- | --- |
+| `Enter` | abrir o arquivo numa aba ou entrar na pasta |
+| `^` ou `Backspace` | subir uma pasta |
+| `+` | criar uma pasta |
+| `N` | criar um arquivo vazio e abri-lo |
+| `R` | renomear ou mover |
+| `C` | copiar (só arquivos) |
+| `D` | apagar para sempre, depois de confirmar com `S` |
+| `g` | reler a pasta |
+
+Renomear e copiar pedem o destino na barra inferior, com a mesma lista de
+arquivos do `Cmd+O`; ali o `Enter` usa o texto digitado e o `Tab` completa.
+Nunca sobrescrevem: se o destino existe, avisam e não fazem nada, e um destino
+que é pasta recebe o arquivo dentro dela, como o `mv` e o `cp`. Apagar uma
+pasta apaga tudo o que há dentro dela; apagar um link apaga só o link.
 
 Ao fechar uma aba ou sair com alterações não salvas, a barra inferior pergunta
 o que fazer: `S` salva, `D` descarta e `Esc` cancela.

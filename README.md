@@ -142,7 +142,7 @@ As setas movem o cursor, e as teclas agem sobre a linha em que ele está:
 | `C` | copiar (só arquivos) |
 | `D` | apagar para sempre, depois de confirmar com `S` |
 | `g` | reler a pasta |
-| `/` | filtrar pelo nome enquanto digita; `Enter` mantém o filtro, `Esc` o limpa |
+| `/` | filtrar pelo nome enquanto digita; `Cima` e `Baixo` andam pelo que sobrou, `Enter` mantém o filtro e `Esc` o limpa |
 
 Renomear e copiar pedem o destino na barra inferior, com a mesma lista de
 arquivos do `Cmd+O`; ali o `Enter` usa o texto digitado e o `Tab` completa.

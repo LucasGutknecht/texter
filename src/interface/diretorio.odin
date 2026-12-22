@@ -326,6 +326,15 @@ indice_do_nome :: proc(aba: ^Aba, nome: string) -> (int, bool) {
 	return 0, false
 }
 
+// Uma linha para cima ou para baixo, sem sair das entradas.
+mover_no_diretorio :: proc(app: ^Aplicacao, aba: ^Aba, passo: int) {
+	if !eh_diretorio(aba) {
+		return
+	}
+	linha := editor.linha_de_posicao(&aba.documento.indice, aba.documento.cursor.posicao)
+	colocar_cursor_na_linha(app, aba, linha + passo)
+}
+
 // Na coluna do nome, como o dired.
 @(private)
 colocar_cursor_na_linha :: proc(app: ^Aplicacao, aba: ^Aba, linha: int) {

@@ -131,6 +131,9 @@ processar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	if eh_modo_caminho(barra.modo) && processar_teclas_caminho(app, modificadores) {
 		return
 	}
+	if barra.modo == .Filtrar_Pasta && processar_setas_filtro(app, modificadores) {
+		return
+	}
 
 	switch {
 	case rl.IsKeyPressed(.ESCAPE) && barra.modo == .Filtrar_Pasta:
@@ -186,6 +189,21 @@ processar_teclas_caminho :: proc(app: ^Aplicacao, modificadores: Modificadores) 
 		}
 	case modificadores.controle && rl.IsKeyPressed(.J):
 		concluir_caminho(app, strings.clone(string(barra.texto[:]), context.temp_allocator))
+	case:
+		return false
+	}
+	return true
+}
+
+// Com o filtro aberto, as setas (ou Ctrl+N/Ctrl+P) andam pelas entradas que
+// sobraram, sem fechar a barra.
+@(private)
+processar_setas_filtro :: proc(app: ^Aplicacao, modificadores: Modificadores) -> bool {
+	switch {
+	case acionada(.DOWN), modificadores.controle && acionada(.N):
+		mover_no_diretorio(app, aba_atual(app), 1)
+	case acionada(.UP), modificadores.controle && acionada(.P):
+		mover_no_diretorio(app, aba_atual(app), -1)
 	case:
 		return false
 	}

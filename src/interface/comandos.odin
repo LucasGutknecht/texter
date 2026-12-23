@@ -134,6 +134,9 @@ processar_atalhos :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 		pedir_para_fechar_aba(app, aba_atual(app))
 	case rl.IsKeyPressed(.F):
 		abrir_barra(app, .Buscar)
+	// Alternativa ao Ctrl+Espaço, que no macOS costuma ser do Raycast ou da troca de teclado.
+	case rl.IsKeyPressed(.I):
+		pedir_completar(app)
 	case rl.IsKeyPressed(.K):
 		pedir_hover(app)
 	case acionada(.G):

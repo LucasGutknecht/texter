@@ -95,7 +95,7 @@ usam `Cmd`; nos demais sistemas, `Ctrl` no lugar de `Cmd`. Os principais:
 | `Cmd+Z` / `Cmd+Shift+Z` | desfazer / refazer |
 | `Cmd+C` / `Cmd+X` | copiar / recortar (sem seleção, a linha inteira) |
 | `Cmd+F`, `Cmd+G`, `Cmd+Shift+G` | buscar, próxima e anterior ocorrência |
-| `Ctrl+Espaço` | completar (LSP) |
+| `Cmd+I` ou `Ctrl+Espaço` | completar (LSP) |
 | `Cmd+K` | documentação do símbolo sob o cursor (LSP) |
 | `F12` ou `Cmd+clique` | ir para a definição (LSP; sem ele, ctags) |
 | `Shift+F12` | referências (ag) |

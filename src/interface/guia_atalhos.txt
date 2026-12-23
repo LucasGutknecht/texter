@@ -77,7 +77,7 @@ BUSCA
   Esc                    fechar a barra
 
 SERVIDOR DE LINGUAGEM
-  Ctrl+Espaço            completar
+  Cmd+I, Ctrl+Espaço     completar
   Cima, Baixo            escolher no completar
   Enter, Tab             aceitar o completar
   Esc                    fechar o completar ou a documentação

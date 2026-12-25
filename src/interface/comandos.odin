@@ -44,6 +44,9 @@ processar_entrada :: proc(app: ^Aplicacao) {
 		return
 	}
 	modificadores := ler_modificadores()
+	if app.entrada.modo != .Nenhum && pediu_guia_atalhos(modificadores) {
+		fechar_barra(app)
+	}
 	if app.entrada.modo != .Nenhum {
 		processar_barra(app, modificadores)
 		if modificadores.comando && acionada(.G) {
@@ -98,7 +101,7 @@ processar_atalhos :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 		return
 	}
 	// Ctrl+H como no Emacs. Vem antes do teste de Cmd porque, fora do macOS, Ctrl é o Cmd.
-	if modificadores.controle && rl.IsKeyPressed(.H) {
+	if pediu_guia_atalhos(modificadores) {
 		abrir_guia_atalhos(app)
 		return
 	}
@@ -159,6 +162,11 @@ processar_atalhos :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	case acionada(.V):
 		colar(app)
 	}
+}
+
+@(private)
+pediu_guia_atalhos :: proc(modificadores: Modificadores) -> bool {
+	return modificadores.controle && rl.IsKeyPressed(.H)
 }
 
 @(private)
@@ -392,6 +400,10 @@ processar_mouse :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	mouse := rl.GetMousePosition()
 	if rl.IsMouseButtonPressed(.LEFT) && mouse.y < altura_abas(app) {
 		if indice, ok := aba_no_ponto(app, mouse.x); ok {
+			// A barra guarda posições e caminhos da aba em que foi aberta.
+			if indice != app.atual && app.entrada.modo != .Nenhum {
+				fechar_barra(app)
+			}
 			app.atual = indice
 		}
 		return

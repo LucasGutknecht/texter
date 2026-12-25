@@ -72,3 +72,22 @@ casa_em :: proc(texto: string, busca: Busca, i: int) -> bool {
 	}
 	return trecho == string(busca.padrao)
 }
+
+// A posição pode ter vindo de um texto maior: outra aba, ou o arquivo antes de recarregar.
+@(test)
+testar_busca_a_partir_de_depois_do_fim :: proc(t: ^testing.T) {
+	documento, _ := criar_documento(transmute([]u8)string("abc abc"))
+	defer destruir_documento(&documento)
+	// Só falha com texto depois da lacuna, como após uma edição no meio.
+	mover_lacuna(&documento.buffer, 2)
+	busca := preparar_busca(transmute([]u8)string("abc"))
+
+	posicao, achou := buscar_proxima(&documento, busca, 100)
+	testing.expect(t, achou)
+	testing.expect_value(t, posicao, 0)
+	posicao, achou = buscar_anterior(&documento, busca, 100)
+	testing.expect(t, achou)
+	testing.expect_value(t, posicao, 4)
+	_, achou = buscar_anterior(&documento, preparar_busca(transmute([]u8)string("xyz")), 100)
+	testing.expect(t, !achou)
+}

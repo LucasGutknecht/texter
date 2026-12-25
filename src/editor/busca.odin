@@ -24,10 +24,11 @@ buscar_proxima :: proc(documento: ^Documento, busca: Busca, inicio: int) -> (pos
 		return 0, false
 	}
 	total := tamanho_texto(documento)
-	if posicao, achou = buscar_no_intervalo(documento, busca, inicio, total); achou {
+	partida := min(inicio, total) // pode ter vindo de um texto maior
+	if posicao, achou = buscar_no_intervalo(documento, busca, partida, total); achou {
 		return
 	}
-	return buscar_no_intervalo(documento, busca, 0, min(inicio + len(busca.padrao) - 1, total))
+	return buscar_no_intervalo(documento, busca, 0, min(partida + len(busca.padrao) - 1, total))
 }
 
 // Última ocorrência que começa antes de `fim`; se não houver, volta do fim do texto.
@@ -36,10 +37,11 @@ buscar_anterior :: proc(documento: ^Documento, busca: Busca, fim: int) -> (posic
 		return 0, false
 	}
 	total := tamanho_texto(documento)
-	if posicao, achou = buscar_ultima_no_intervalo(documento, busca, 0, min(fim + len(busca.padrao) - 1, total)); achou {
+	partida := min(fim, total)
+	if posicao, achou = buscar_ultima_no_intervalo(documento, busca, 0, min(partida + len(busca.padrao) - 1, total)); achou {
 		return
 	}
-	return buscar_ultima_no_intervalo(documento, busca, fim, total)
+	return buscar_ultima_no_intervalo(documento, busca, partida, total)
 }
 
 // Primeira ocorrência inteiramente dentro de [inicio, fim). Procura na parte

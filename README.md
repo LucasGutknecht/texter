@@ -173,6 +173,8 @@ Os resultados abrem na aba `*locais*`, uma linha por resultado
 (`caminho:linha:coluna: texto`); `Enter` abre o local da linha do cursor. O
 editor procura o `ag` e o `ctags` no `PATH` e também em `/opt/homebrew/bin` e
 `/usr/local/bin`, que o macOS não põe no `PATH` de um app aberto pelo Finder.
+Para os servidores de linguagem, um texter aberto assim lê uma vez o `PATH` do
+seu shell (o do `~/.zshrc`), ao abrir o primeiro arquivo que precise de um.
 
 Ao fechar uma aba ou sair com alterações não salvas, a barra inferior pergunta
 o que fazer: `S` salva, `D` descarta e `Esc` cancela.

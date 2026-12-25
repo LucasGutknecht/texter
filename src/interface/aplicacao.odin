@@ -59,6 +59,7 @@ Aplicacao :: struct {
 	estava_focada:         bool,
 	clientes:              [dynamic]^lsp.Cliente,
 	contador_pedidos:      int,
+	path_do_shell_lido:    bool,
 	completar:             Popup_Completar,
 	hover:                 Caixa_Hover,
 	pedido_definicao:      int,

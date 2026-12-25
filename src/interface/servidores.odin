@@ -5,6 +5,7 @@ import "core:strconv"
 import "core:strings"
 import "core:time"
 
+import "../arquivos"
 import "../editor"
 import "../lsp"
 
@@ -88,6 +89,7 @@ cliente_para :: proc(app: ^Aplicacao, comando: []string, raiz: string) -> ^lsp.C
 			return cliente
 		}
 	}
+	garantir_path_do_shell(app)
 	cliente, erro := lsp.iniciar_cliente(comando, raiz, acordar_interface)
 	if erro != nil {
 		avisar(app, "servidor de linguagem ", comando[0], " não iniciou: ", os.error_string(erro))
@@ -95,6 +97,18 @@ cliente_para :: proc(app: ^Aplicacao, comando: []string, raiz: string) -> ^lsp.C
 	}
 	append(&app.clientes, cliente)
 	return cliente
+}
+
+// Só na primeira vez que um servidor é preciso, para não atrasar a abertura do editor.
+@(private)
+garantir_path_do_shell :: proc(app: ^Aplicacao) {
+	if app.path_do_shell_lido || !arquivos.aberto_fora_do_terminal() {
+		return
+	}
+	app.path_do_shell_lido = true
+	if erro := arquivos.adotar_path_do_shell(); erro != nil {
+		avisar(app, "não foi possível ler o PATH do shell: ", os.error_string(erro))
+	}
 }
 
 @(private)

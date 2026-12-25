@@ -38,6 +38,7 @@ COR_DIRETIVA :: rl.Color{224, 108, 117, 255}
 COR_CHAMADA :: rl.Color{97, 175, 239, 255}
 
 ORCAMENTO_LINHAS_REALCE :: 20_000 // linhas tokenizadas por quadro, no máximo
+ALCANCE_LINHAS_PAR :: 5_000 // distância máxima entre os agrupadores de um par realçado
 
 cor_do_token :: proc(tipo: editor.Tipo_Token) -> rl.Color {
 	switch tipo {
@@ -57,3 +58,4 @@ COR_FUNDO_ABAS :: rl.Color{22, 23, 27, 255}
 COR_FUNDO_ENTRADA :: rl.Color{38, 40, 47, 255}
 COR_FUNDO_POPUP :: rl.Color{44, 47, 56, 255}
 COR_OCORRENCIA :: rl.Color{90, 80, 40, 255}
+COR_PAR_AGRUPADORES :: rl.Color{82, 88, 108, 255}

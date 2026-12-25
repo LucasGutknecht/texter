@@ -86,9 +86,12 @@ desenhar :: proc(app: ^Aplicacao) {
 	rl.ClearBackground(COR_FUNDO)
 	area := area_texto(app)
 	primeira, ultima := faixa_visivel(app)
+	// O par de um agrupador pode estar abaixo da tela, e a busca por ele só
+	// enxerga linhas já calculadas.
+	ultima_calculada := min(ultima + ALCANCE_LINHAS_PAR, editor.total_linhas(&documento_atual(app).indice) - 1)
 	// Se o realce não terminou dentro do orçamento, a tela sai com o melhor
 	// palpite e o próximo quadro continua o cálculo.
-	if !editor.calcular_estados(documento_atual(app), ultima, ORCAMENTO_LINHAS_REALCE) {
+	if !editor.calcular_estados(documento_atual(app), ultima_calculada, ORCAMENTO_LINHAS_REALCE) {
 		app.redesenhar_logo = true
 	}
 
@@ -137,6 +140,7 @@ desenhar_fundos :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ultima: i
 		rl.DrawRectangleRec({area.x, y_da_linha(app, area, linha), area.width, app.fonte.altura_linha}, COR_LINHA_ATUAL)
 	}
 	desenhar_ocorrencias(app, area, primeira, ultima)
+	desenhar_par_agrupadores(app, area, primeira, ultima)
 	desenhar_diagnosticos(app, area, primeira, ultima)
 	if editor.tem_selecao(documento.cursor) {
 		desenhar_selecao(app, area, primeira, ultima)
@@ -190,6 +194,28 @@ desenhar_ocorrencias :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ulti
 			rl.DrawRectangleRec({x, y_da_linha(app, area, linha), largura, app.fonte.altura_linha}, COR_OCORRENCIA)
 			desde += i + len(padrao)
 		}
+	}
+}
+
+// Realça o parêntese, colchete ou chave encostado no cursor e o seu par.
+@(private)
+desenhar_par_agrupadores :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ultima: int) {
+	aba := aba_atual(app)
+	documento := &aba.documento
+	if editor.tem_selecao(documento.cursor) || eh_diretorio(aba) || eh_lista_locais(aba) {
+		return
+	}
+	par, achou := editor.par_no_cursor(documento, ALCANCE_LINHAS_PAR)
+	if !achou {
+		return
+	}
+	for posicao in par {
+		linha := editor.linha_de_posicao(&documento.indice, posicao)
+		if linha < primeira || linha > ultima {
+			continue
+		}
+		x := x_da_coluna(app, area, editor.coluna_visual(documento, posicao))
+		rl.DrawRectangleRec({x, y_da_linha(app, area, linha), app.fonte.largura, app.fonte.altura_linha}, COR_PAR_AGRUPADORES)
 	}
 }
 

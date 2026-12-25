@@ -24,6 +24,9 @@ sintaxe, cliente LSP e diário de recuperação de queda.
 - **Busca incremental**, que realça todas as ocorrências enquanto você digita.
 - **Realce de sintaxe** para Odin, C/C++/Objective-C, Go, JavaScript/TypeScript,
   Python e PHP.
+- **Par de parênteses, colchetes e chaves** realçado quando o cursor encosta em
+  um deles. Os que estão em strings e comentários não contam, e a busca pelo par
+  vai até 5.000 linhas de distância.
 - **Servidor de linguagem (LSP)**: completar, documentação do símbolo, ir para a
   definição e diagnósticos sublinhados no texto. Hoje vem configurado o `ols`,
   para Odin. Se o servidor cair, ele é reiniciado até 3 vezes, com espera
@@ -195,7 +198,7 @@ O tamanho máximo de arquivo aceito é 1 GB.
 ## Testes
 
 ```sh
-odin test src/editor      # buffer, cursor, histórico, busca e sintaxe
+odin test src/editor      # buffer, cursor, histórico, busca, sintaxe e agrupadores
 odin test src/arquivos    # leitura, gravação atômica e diário
 odin test src/lsp         # JSON-RPC, URIs e escritor de JSON
 
@@ -212,7 +215,8 @@ odin test src/editor -o:speed -define:DESEMPENHO=true
 src/
   main.odin      ponto de entrada
   editor/        núcleo sem interface: buffer de lacuna, índice de linhas,
-                 cursor, histórico (desfazer/refazer), busca e realce de sintaxe
+                 cursor, histórico (desfazer/refazer), busca, realce de sintaxe
+                 e pares de agrupadores
   arquivos/      disco: leitura, gravação atômica, diário de recuperação e registro
   lsp/           cliente LSP: processo, JSON-RPC e escritor de JSON
   interface/     janela raylib: abas, desenho, comandos, barra de entrada,

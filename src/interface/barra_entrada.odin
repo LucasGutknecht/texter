@@ -112,7 +112,7 @@ processar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 		}
 		for rl.GetCharPressed() != 0 {}
 	} else {
-		for caractere := rl.GetCharPressed(); caractere != 0; caractere = rl.GetCharPressed() {
+		for caractere := proximo_caractere(); caractere != 0; caractere = proximo_caractere() {
 			codificado, tamanho := utf8.encode_rune(caractere)
 			append(&barra.texto, ..codificado[:tamanho])
 			mudou = true

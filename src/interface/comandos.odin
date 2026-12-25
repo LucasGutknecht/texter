@@ -312,7 +312,7 @@ processar_edicao :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	// Ctrl também fica de fora: no macOS ele só faz atalhos (Ctrl+Espaço).
 	if !modificadores.comando && !modificadores.controle {
 		ultimo: rune
-		for caractere := rl.GetCharPressed(); caractere != 0; caractere = rl.GetCharPressed() {
+		for caractere := proximo_caractere(); caractere != 0; caractere = proximo_caractere() {
 			codificado, tamanho := utf8.encode_rune(caractere)
 			digitar(app, codificado[:tamanho])
 			ultimo = caractere

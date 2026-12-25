@@ -3,7 +3,6 @@ package interface
 import "core:os"
 import "core:strings"
 import "core:sys/posix"
-import rl "vendor:raylib"
 
 import "../arquivos"
 import "../editor"
@@ -77,7 +76,7 @@ processar_teclas_diretorio :: proc(app: ^Aplicacao, modificadores: Modificadores
 		descartar_caracteres_digitados()
 		return true
 	}
-	for caractere := rl.GetCharPressed(); caractere != 0; caractere = rl.GetCharPressed() {
+	for caractere := proximo_caractere(); caractere != 0; caractere = proximo_caractere() {
 		switch caractere {
 		case '^': subir_diretorio(app, aba)
 		case 'g': recarregar_diretorio(app, aba)

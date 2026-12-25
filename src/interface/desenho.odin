@@ -272,7 +272,26 @@ desenhar_cursor :: proc(app: ^Aplicacao, area: rl.Rectangle) {
 	if x < area.x {
 		return
 	}
-	rl.DrawRectangleRec({x, y_da_linha(app, area, linha), LARGURA_CURSOR, app.fonte.altura_linha}, COR_CURSOR)
+	y := y_da_linha(app, area, linha)
+	if app.entrada.modo == .Nenhum {
+		x = desenhar_acento_pendente(&app.fonte, {x, y})
+	}
+	rl.DrawRectangleRec({x, y, LARGURA_CURSOR, app.fonte.altura_linha}, COR_CURSOR)
+}
+
+// Sublinhado, no lugar em que vai entrar, por cima do que estiver à direita do
+// cursor. `posicao` é o topo da linha; devolve o x depois do acento.
+@(private)
+desenhar_acento_pendente :: proc(fonte: ^Fonte, posicao: rl.Vector2) -> f32 {
+	espaco: [TAMANHO_ACENTO]u8
+	acento := acento_pendente(espaco[:])
+	if acento == "" {
+		return posicao.x
+	}
+	largura := f32(utf8.rune_count_in_string(acento)) * fonte.largura
+	rl.DrawRectangleRec({posicao.x, posicao.y, largura, fonte.altura_linha}, COR_FUNDO_POPUP)
+	rl.DrawRectangleRec({posicao.x, posicao.y + fonte.altura_linha - 2, largura, 1}, COR_TEXTO)
+	return desenhar_texto(fonte, acento, {posicao.x, posicao.y + (fonte.altura_linha - fonte.tamanho) / 2}, COR_TEXTO)
 }
 
 @(private)
@@ -360,6 +379,7 @@ desenhar_status :: proc(app: ^Aplicacao) {
 		x := desenhar_texto(fonte, ROTULOS_ENTRADA[app.entrada.modo], {MARGEM_NUMERACAO, y_texto}, COR_AVISO)
 		cor := app.entrada.sem_ocorrencia ? COR_BYTE_INVALIDO : COR_TEXTO
 		x = desenhar_texto(fonte, string(app.entrada.texto[:]), {x, y_texto}, cor)
+		x = desenhar_acento_pendente(fonte, {x, y + (altura - fonte.altura_linha) / 2})
 		rl.DrawRectangleRec({x, y + 2, LARGURA_CURSOR, altura - 4}, COR_CURSOR)
 		if eh_modo_caminho(app.entrada.modo) {
 			desenhar_contagem_candidatos(app, y_texto)

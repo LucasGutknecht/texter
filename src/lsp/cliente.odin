@@ -108,8 +108,9 @@ Evento_Diagnosticos :: struct {
 }
 
 Evento_Completar :: struct {
-	contexto: int,
-	itens:    []Item_Completar,
+	contexto:   int,
+	itens:      []Item_Completar,
+	incompleta: bool, // digitar mais exige um novo pedido
 }
 
 Evento_Hover :: struct {
@@ -464,7 +465,7 @@ tratar_resposta :: proc(cliente: ^Cliente, pedido: Pedido, resultado: json.Value
 		clear(&cliente.adiadas)
 		cliente.estado = .Pronto
 	case .Completar:
-		append(eventos, Evento_Completar{pedido.contexto, itens_completar(resultado)})
+		append(eventos, Evento_Completar{pedido.contexto, itens_completar(resultado), lista_incompleta(resultado)})
 	case .Hover:
 		append(eventos, Evento_Hover{pedido.contexto, texto_hover(resultado)})
 	case .Definicao:
@@ -549,6 +550,12 @@ itens_completar :: proc(resultado: json.Value) -> []Item_Completar {
 	// heap_sort: o slice.sort_by genérico acrescentaria ~60 KB ao binário.
 	sort.heap_sort_proc(itens, comparar_itens)
 	return itens
+}
+
+@(private)
+lista_incompleta :: proc(resultado: json.Value) -> bool {
+	objeto := resultado.(json.Object) or_else nil
+	return objeto["isIncomplete"].(json.Boolean) or_else false
 }
 
 @(private)

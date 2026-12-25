@@ -61,6 +61,7 @@ Aplicacao :: struct {
 	contador_pedidos:      int,
 	path_do_shell_lido:    bool,
 	completar:             Popup_Completar,
+	preferencias:          arquivos.Preferencias,
 	hover:                 Caixa_Hover,
 	pedido_definicao:      int,
 	busca:                 ^Busca_Externa, // busca de referências em andamento; nil se nenhuma
@@ -127,6 +128,7 @@ executar :: proc(argumentos: []string) -> int {
 	if aviso_fonte != "" {
 		avisar(&app, aviso_fonte)
 	}
+	carregar_preferencias(&app)
 	preparar_recuperacao(&app)
 	for caminho in argumentos {
 		abrir_aba(&app, caminho)
@@ -247,6 +249,24 @@ executar_confirmacao :: proc(app: ^Aplicacao, acao: Acao_Confirmacao) {
 	case .Apagar_Entrada:
 		executar_apagar(app, aba)
 	}
+}
+
+@(private)
+carregar_preferencias :: proc(app: ^Aplicacao) {
+	app.preferencias = arquivos.PREFERENCIAS_PADRAO
+	caminho, erro := arquivos.caminho_preferencias(context.temp_allocator)
+	if erro == nil {
+		app.preferencias, erro = arquivos.ler_preferencias(caminho)
+	}
+	if erro != nil {
+		avisar(app, "preferências não lidas, valem as padrão: ", arquivos.mensagem_erro(erro))
+	}
+}
+
+@(private)
+guardar_preferencias :: proc(app: ^Aplicacao) -> arquivos.Erro {
+	caminho := arquivos.caminho_preferencias(context.temp_allocator) or_return
+	return arquivos.gravar_preferencias(caminho, app.preferencias)
 }
 
 @(private)

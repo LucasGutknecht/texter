@@ -170,7 +170,6 @@ eh_oculta :: proc(nome: string) -> bool {
 }
 
 // Posição do termo no texto ignorando maiúsculas (só ASCII), ou -1.
-@(private)
 indice_sem_caixa :: proc(texto, termo: string) -> int {
 	for inicio in 0 ..= len(texto) - len(termo) {
 		if igual_sem_caixa(texto[inicio:][:len(termo)], termo) {

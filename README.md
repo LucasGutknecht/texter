@@ -99,11 +99,25 @@ usam `Cmd`; nos demais sistemas, `Ctrl` no lugar de `Cmd`. Os principais:
 | `Cmd+C` / `Cmd+X` | copiar / recortar (sem seleção, a linha inteira) |
 | `Cmd+F`, `Cmd+G`, `Cmd+Shift+G` | buscar, próxima e anterior ocorrência |
 | `Cmd+I` ou `Ctrl+Espaço` | completar (LSP) |
+| `Cmd+Shift+I` | ligar ou desligar o completar automático |
 | `Cmd+K` | documentação do símbolo sob o cursor (LSP) |
 | `F12` ou `Cmd+clique` | ir para a definição (LSP; sem ele, ctags) |
 | `Shift+F12` | referências (ag) |
 | `Ctrl+H` | guia de atalhos |
 | `F1` | mostrar ou esconder o tempo de quadro |
+
+### Completar
+
+Com o completar automático ligado (o padrão), a lista aparece enquanto você
+digita uma palavra ou depois de um gatilho do servidor, como o `.`. Desligado,
+ela só aparece com `Cmd+I`. `Cmd+Shift+I` alterna entre os dois, e a escolha
+vale também para as próximas vezes que o texter abrir.
+
+A lista traz primeiro os nomes que começam pelo que foi digitado e depois os que
+só o contêm. `Tab` aceita o escolhido. `Enter` também, menos quando a palavra já
+está completa ou quando a lista se abriu sozinha e você ainda não digitou nem
+escolheu nada com as setas: aí ele quebra a linha. Se o `Cmd+I` não achar nada,
+um aviso aparece junto do cursor.
 
 ### Abrir e salvar como
 
@@ -184,6 +198,7 @@ o que fazer: `S` salva, `D` descarta e `Esc` cancela.
 | O quê | Como |
 | --- | --- |
 | Fonte | variável de ambiente `TEXTER_FONTE` com o caminho de um `.ttf` monoespaçado. Sem ela, usa `/System/Library/Fonts/SFNSMono.ttf`. |
+| Completar automático | `Cmd+Shift+I`, ou `completar_automatico=sim` / `nao` em `preferencias.txt` (ver abaixo). |
 | Servidores de linguagem | tabela `SERVIDORES` em `src/interface/servidores.odin`. A raiz do projeto é a primeira pasta acima do arquivo com `ols.json` ou `.git`. |
 | Linguagens do realce | tabela `LINGUAGENS` em `src/editor/sintaxe.odin`. |
 | Cores e tamanhos | constantes em `src/interface/tema.odin`. |
@@ -193,6 +208,7 @@ o que fazer: `S` salva, `D` descarta e `Esc` cancela.
 | Arquivo | Para quê |
 | --- | --- |
 | `~/Library/Application Support/texter/recuperacao/*.diario` | diários de recuperação. Só existem enquanto há alterações não salvas e somem ao salvar ou descartar. |
+| `~/Library/Application Support/texter/preferencias.txt` | preferências. Só existe depois da primeira mudança. |
 | `~/Library/Logs/texter.log` | registro de erros e avisos. Recomeça vazio quando passa de 1 MB. |
 
 O tamanho máximo de arquivo aceito é 1 GB.
@@ -206,6 +222,7 @@ odin test src/lsp         # JSON-RPC, URIs e escritor de JSON
 
 # Conversa de verdade com o ols (precisa dele no PATH):
 odin test src/lsp -define:TESTE_OLS=true
+odin test src/interface -define:TESTE_OLS=true   # completar, sem abrir janela
 
 # Desempenho com 1 milhão de linhas, no binário otimizado:
 odin test src/editor -o:speed -define:DESEMPENHO=true

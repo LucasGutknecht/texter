@@ -78,8 +78,12 @@ BUSCA
 
 SERVIDOR DE LINGUAGEM
   Cmd+I, Ctrl+Espaço     completar
+  Cmd+Shift+I            ligar ou desligar o completar automático
+                         (desligado, a lista só aparece com Cmd+I)
   Cima, Baixo            escolher no completar
-  Enter, Tab             aceitar o completar
+  Tab, Enter             aceitar o completar (Enter quebra a linha se a
+                         palavra já está completa, ou se a lista abriu
+                         sozinha e nada foi digitado nem escolhido)
   Esc                    fechar o completar ou a documentação
   Cmd+K                  documentação do símbolo sob o cursor
   F12, Cmd+clique        ir para a definição (sem servidor, ou se ele

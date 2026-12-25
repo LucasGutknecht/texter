@@ -97,7 +97,7 @@ processar_atalhos :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 		return
 	}
 	if modificadores.controle && rl.IsKeyPressed(.SPACE) {
-		pedir_completar(app)
+		pedir_completar(app, .A_Pedido)
 		return
 	}
 	// Ctrl+H como no Emacs. Vem antes do teste de Cmd porque, fora do macOS, Ctrl é o Cmd.
@@ -137,9 +137,11 @@ processar_atalhos :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 		pedir_para_fechar_aba(app, aba_atual(app))
 	case rl.IsKeyPressed(.F):
 		abrir_barra(app, .Buscar)
+	case rl.IsKeyPressed(.I) && modificadores.shift:
+		alternar_completar_automatico(app)
 	// Alternativa ao Ctrl+Espaço, que no macOS costuma ser do Raycast ou da troca de teclado.
 	case rl.IsKeyPressed(.I):
-		pedir_completar(app)
+		pedir_completar(app, .A_Pedido)
 	case rl.IsKeyPressed(.K):
 		pedir_hover(app)
 	case acionada(.G):
@@ -309,14 +311,14 @@ processar_edicao :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 
 	// Ctrl também fica de fora: no macOS ele só faz atalhos (Ctrl+Espaço).
 	if !modificadores.comando && !modificadores.controle {
-		disparou_completar := false
+		ultimo: rune
 		for caractere := rl.GetCharPressed(); caractere != 0; caractere = rl.GetCharPressed() {
 			codificado, tamanho := utf8.encode_rune(caractere)
 			digitar(app, codificado[:tamanho])
-			disparou_completar = eh_gatilho_completar(app, caractere)
+			ultimo = caractere
 		}
-		if disparou_completar {
-			pedir_completar(app)
+		if ultimo != 0 {
+			completar_ao_digitar(app, ultimo)
 		}
 	} else {
 		descartar_caracteres_digitados()

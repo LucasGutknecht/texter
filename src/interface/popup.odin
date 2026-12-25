@@ -4,6 +4,7 @@ import "core:strings"
 import "core:unicode/utf8"
 import rl "vendor:raylib"
 
+import "../arquivos"
 import "../editor"
 import "../lsp"
 
@@ -17,17 +18,27 @@ Item_Popup :: struct {
 	intervalo:                      lsp.Intervalo,
 }
 
-// Lista de sugestões: pedida ao servidor, depois filtrada aqui pelo que se
-// digita, sem novos pedidos.
+Origem_Completar :: enum u8 {
+	A_Pedido,   // Cmd+I
+	Automatica, // ao digitar
+}
+
+// Lista de sugestões: pedida ao servidor e filtrada aqui pelo que se digita.
+// Se o servidor avisa que ela está incompleta, cada mudança a pede de novo.
 Popup_Completar :: struct {
-	aguardando:     bool,
-	contexto:       int,
-	aba:            ^Aba,
-	inicio_palavra: int,
-	utf16:          bool,
-	itens:          [dynamic]Item_Popup,
-	visiveis:       [dynamic]int,
-	selecionado:    int,
+	origem:           Origem_Completar,
+	aguardando:       bool,
+	incompleta:       bool,
+	contexto:         int,
+	aba:              ^Aba, // nil: fechada
+	inicio_palavra:   int,
+	posicao_abertura: int,
+	posicao_pedida:   int, // onde estava o cursor no último pedido
+	utf16:            bool,
+	itens:            [dynamic]Item_Popup,
+	visiveis:         [dynamic]int,
+	selecionado:      int,
+	andou_na_lista:   bool, // com as setas
 	// Estado do último filtro: refiltrar só quando o texto ou o cursor mudam.
 	posicao_filtrada: int,
 	tamanho_filtrado: int,
@@ -45,21 +56,70 @@ completar_aberto :: proc(app: ^Aplicacao) -> bool {
 	return len(app.completar.visiveis) > 0
 }
 
-pedir_completar :: proc(app: ^Aplicacao) {
+pedir_completar :: proc(app: ^Aplicacao, origem: Origem_Completar) {
 	aba := aba_atual(app)
-	if aba.cliente == nil || aba.cliente.estado != .Pronto {
+	if !servidor_pronto(aba) {
+		if origem == .A_Pedido {
+			mostrar_no_cursor(app, "sem sugestões: nenhum servidor de linguagem pronto para este arquivo")
+		}
 		return
 	}
 	fechar_completar(app)
-	documento := &aba.documento
+	popup := &app.completar
+	cursor := aba.documento.cursor.posicao
+	popup.origem = origem
+	popup.aba = aba
+	popup.utf16 = aba.cliente.utf16
+	popup.inicio_palavra = inicio_da_palavra(&aba.documento, cursor)
+	popup.posicao_abertura = cursor
+	enviar_pedido_completar(app)
+}
+
+@(private)
+servidor_pronto :: proc(aba: ^Aba) -> bool {
+	return aba.cliente != nil && aba.cliente.estado == .Pronto
+}
+
+@(private)
+enviar_pedido_completar :: proc(app: ^Aplicacao) {
+	popup := &app.completar
+	aba := popup.aba
+	// Com a lista aberta, o servidor pode cair ou a aba ficar sem ele (salvar como).
+	if !servidor_pronto(aba) {
+		fechar_completar(app)
+		return
+	}
+	// O servidor precisa do texto como está agora para sugerir na posição certa.
+	consumir_alteracoes(app, aba)
 	app.contador_pedidos += 1
-	app.completar.aguardando = true
-	app.completar.contexto = app.contador_pedidos
-	app.completar.aba = aba
-	app.completar.utf16 = aba.cliente.utf16
-	app.completar.inicio_palavra = inicio_da_palavra(documento, documento.cursor.posicao)
-	posicao := posicao_para_servidor(documento, documento.cursor.posicao, aba.cliente.utf16)
-	lsp.pedir_completar(aba.cliente, aba.uri, posicao, app.contador_pedidos)
+	popup.aguardando = true
+	popup.contexto = app.contador_pedidos
+	popup.posicao_pedida = aba.documento.cursor.posicao
+	posicao := posicao_para_servidor(&aba.documento, popup.posicao_pedida, popup.utf16)
+	lsp.pedir_completar(aba.cliente, aba.uri, posicao, popup.contexto)
+}
+
+// Abre a lista depois de uma letra ou de um gatilho do servidor (como o ponto).
+completar_ao_digitar :: proc(app: ^Aplicacao, caractere: rune) {
+	if !app.preferencias.completar_automatico || !(eh_letra_de_palavra(caractere) || eh_gatilho_completar(app, caractere)) {
+		return
+	}
+	documento := documento_atual(app)
+	popup := &app.completar
+	ja_acompanha_a_palavra := popup.aba == aba_atual(app) &&
+		popup.inicio_palavra == inicio_da_palavra(documento, documento.cursor.posicao)
+	if !ja_acompanha_a_palavra {
+		pedir_completar(app, .Automatica)
+	}
+}
+
+alternar_completar_automatico :: proc(app: ^Aplicacao) {
+	fechar_completar(app)
+	app.preferencias.completar_automatico = !app.preferencias.completar_automatico
+	if erro := guardar_preferencias(app); erro != nil {
+		avisar(app, "preferência não gravada, vale só até fechar o texter: ", arquivos.mensagem_erro(erro))
+	}
+	mostrar_no_cursor(app, app.preferencias.completar_automatico ? "completar automático ligado" : "completar automático desligado: use Cmd+I")
 }
 
 receber_completar :: proc(app: ^Aplicacao, evento: lsp.Evento_Completar) {
@@ -68,6 +128,8 @@ receber_completar :: proc(app: ^Aplicacao, evento: lsp.Evento_Completar) {
 		return // resposta de um pedido já abandonado
 	}
 	popup.aguardando = false
+	popup.incompleta = evento.incompleta
+	limpar_itens(popup)
 	for item in evento.itens {
 		append(&popup.itens, Item_Popup{
 			rotulo = strings.clone(item.rotulo),
@@ -78,11 +140,43 @@ receber_completar :: proc(app: ^Aplicacao, evento: lsp.Evento_Completar) {
 			intervalo = item.intervalo,
 		})
 	}
-	filtrar_completar(app)
+	filtrar_completar(popup)
+	cursor := popup.aba.documento.cursor.posicao
+	if popup.incompleta && cursor != popup.posicao_pedida {
+		enviar_pedido_completar(app)
+		return
+	}
+	if len(popup.visiveis) > 0 {
+		return
+	}
+	if popup.origem == .A_Pedido && cursor == popup.posicao_abertura {
+		avisar_sem_sugestao(app)
+	}
+	fechar_completar(app)
+}
+
+@(private)
+avisar_sem_sugestao :: proc(app: ^Aplicacao) {
+	digitado := texto_digitado(&app.completar)
+	if digitado == "" {
+		mostrar_no_cursor(app, "nenhuma sugestão aqui")
+		return
+	}
+	mostrar_no_cursor(app, strings.concatenate({"nenhuma sugestão para \"", digitado, "\""}, context.temp_allocator))
 }
 
 fechar_completar :: proc(app: ^Aplicacao) {
 	popup := &app.completar
+	limpar_itens(popup)
+	popup.aguardando = false
+	popup.incompleta = false
+	popup.selecionado = 0
+	popup.andou_na_lista = false
+	popup.aba = nil
+}
+
+@(private)
+limpar_itens :: proc(popup: ^Popup_Completar) {
 	for item in popup.itens {
 		delete(item.rotulo)
 		delete(item.texto)
@@ -91,9 +185,6 @@ fechar_completar :: proc(app: ^Aplicacao) {
 	}
 	clear(&popup.itens)
 	clear(&popup.visiveis)
-	popup.aguardando = false
-	popup.selecionado = 0
-	popup.aba = nil
 }
 
 destruir_popups :: proc(app: ^Aplicacao) {
@@ -103,7 +194,7 @@ destruir_popups :: proc(app: ^Aplicacao) {
 	delete(app.hover.texto)
 }
 
-// Depois de cada edição: refiltra pelo prefixo digitado, ou fecha se o cursor
+// Depois de cada edição: refiltra pelo que foi digitado, ou fecha se o cursor
 // saiu da palavra que estava sendo completada.
 atualizar_completar :: proc(app: ^Aplicacao) {
 	popup := &app.completar
@@ -116,14 +207,31 @@ atualizar_completar :: proc(app: ^Aplicacao) {
 		cursor < popup.inicio_palavra ||
 		editor.linha_de_posicao(&documento.indice, cursor) != editor.linha_de_posicao(&documento.indice, popup.inicio_palavra) ||
 		inicio_da_palavra(documento, cursor) != popup.inicio_palavra
-	if saiu {
+	// Apagar o que abriu a lista automática não pode deixá-la aberta com tudo.
+	apagou_a_abertura := popup.origem == .Automatica && cursor < popup.posicao_abertura
+	if saiu || apagou_a_abertura {
 		fechar_completar(app)
 		return
 	}
 	mudou := cursor != popup.posicao_filtrada || editor.tamanho_texto(documento) != popup.tamanho_filtrado
-	if !popup.aguardando && mudou {
-		filtrar_completar(app)
+	if !mudou {
+		return
 	}
+	popup.selecionado = 0
+	popup.andou_na_lista = false
+	filtrar_completar(popup)
+	switch {
+	case popup.aguardando: // a resposta decide se a lista continua
+	case popup.incompleta:
+		enviar_pedido_completar(app)
+	case len(popup.visiveis) == 0:
+		fechar_completar(app)
+	}
+}
+
+@(private)
+eh_letra_de_palavra :: proc(caractere: rune) -> bool {
+	return caractere >= utf8.RUNE_SELF || editor.classe_de(u8(caractere)) == .Palavra
 }
 
 eh_gatilho_completar :: proc(app: ^Aplicacao, caractere: rune) -> bool {
@@ -132,23 +240,37 @@ eh_gatilho_completar :: proc(app: ^Aplicacao, caractere: rune) -> bool {
 }
 
 @(private)
-filtrar_completar :: proc(app: ^Aplicacao) {
-	popup := &app.completar
+filtrar_completar :: proc(popup: ^Popup_Completar) {
 	documento := &popup.aba.documento
-	prefixo, _ := editor.clonar_intervalo(&documento.buffer, popup.inicio_palavra, documento.cursor.posicao, context.temp_allocator)
-	prefixo_minusculo := strings.to_lower(string(prefixo), context.temp_allocator)
 	popup.posicao_filtrada = documento.cursor.posicao
 	popup.tamanho_filtrado = editor.tamanho_texto(documento)
-	clear(&popup.visiveis)
-	for item, i in popup.itens {
-		if strings.has_prefix(strings.to_lower(item.filtro, context.temp_allocator), prefixo_minusculo) {
-			append(&popup.visiveis, i)
+	filtrar_itens(popup.itens[:], texto_digitado(popup), &popup.visiveis)
+	popup.selecionado = clamp(popup.selecionado, 0, max(len(popup.visiveis) - 1, 0))
+}
+
+// Primeiro os que começam pelo termo, depois os que só o contêm, como
+// GetScreenHeight para "height". Dentro de cada grupo vale a ordem do servidor.
+@(private)
+filtrar_itens :: proc(itens: []Item_Popup, termo: string, visiveis: ^[dynamic]int) {
+	clear(visiveis)
+	for item, i in itens {
+		if arquivos.indice_sem_caixa(item.filtro, termo) == 0 {
+			append(visiveis, i)
 		}
 	}
-	popup.selecionado = clamp(popup.selecionado, 0, max(len(popup.visiveis) - 1, 0))
-	if len(popup.visiveis) == 0 {
-		fechar_completar(app)
+	for item, i in itens {
+		if arquivos.indice_sem_caixa(item.filtro, termo) > 0 {
+			append(visiveis, i)
+		}
 	}
+}
+
+// A parte da palavra que está antes do cursor.
+@(private)
+texto_digitado :: proc(popup: ^Popup_Completar) -> string {
+	documento := &popup.aba.documento
+	texto, _ := editor.clonar_intervalo(&documento.buffer, popup.inicio_palavra, documento.cursor.posicao, context.temp_allocator)
+	return string(texto)
 }
 
 // Setas, Enter/Tab e Esc quando a lista está aberta; devolve true se consumiu a tecla.
@@ -160,8 +282,13 @@ processar_teclas_completar :: proc(app: ^Aplicacao) -> bool {
 	switch {
 	case acionada(.DOWN):
 		popup.selecionado = (popup.selecionado + 1) % len(popup.visiveis)
+		popup.andou_na_lista = true
 	case acionada(.UP):
 		popup.selecionado = (popup.selecionado - 1 + len(popup.visiveis)) % len(popup.visiveis)
+		popup.andou_na_lista = true
+	case rl.IsKeyPressed(.ENTER) && !enter_aceita(popup):
+		fechar_completar(app)
+		return false
 	case rl.IsKeyPressed(.ENTER), rl.IsKeyPressed(.TAB):
 		aceitar_completar(app)
 	case rl.IsKeyPressed(.ESCAPE):
@@ -170,6 +297,20 @@ processar_teclas_completar :: proc(app: ^Aplicacao) -> bool {
 		return false
 	}
 	return true
+}
+
+// Se não aceita, o Enter quebra a linha: a lista automática que se abre em
+// "case 1:" ou numa palavra já completa não pode engolir a tecla.
+@(private)
+enter_aceita :: proc(popup: ^Popup_Completar) -> bool {
+	if popup.andou_na_lista {
+		return true
+	}
+	digitado := texto_digitado(popup)
+	if digitado == "" {
+		return popup.origem == .A_Pedido
+	}
+	return digitado != popup.itens[popup.visiveis[popup.selecionado]].texto
 }
 
 @(private)
@@ -214,6 +355,16 @@ receber_hover :: proc(app: ^Aplicacao, evento: lsp.Evento_Hover) {
 		return
 	}
 	app.hover.texto = strings.clone(evento.texto)
+}
+
+// Aviso junto do cursor, na caixa da documentação. Na barra inferior, o
+// diagnóstico da linha o esconderia.
+@(private)
+mostrar_no_cursor :: proc(app: ^Aplicacao, texto: string) {
+	fechar_hover(app)
+	app.hover.aba = aba_atual(app)
+	app.hover.posicao = documento_atual(app).cursor.posicao
+	app.hover.texto = strings.clone(texto)
 }
 
 atualizar_hover :: proc(app: ^Aplicacao) {

@@ -8,8 +8,10 @@ cd "$(dirname "$0")"
 mkdir -p bin
 
 compilar_release() {
+	raylib/compilar.sh
+	# Com force_load, o raylib enxuto é ligado antes do que vem com o Odin, que fica de fora.
 	odin build src -out:bin/texter -o:size -vet -strict-style \
-		-extra-linker-flags:"-dead_strip"
+		-extra-linker-flags:"-dead_strip -Wl,-no_exported_symbols -Wl,-force_load,bin/raylib/libraylib.a"
 	strip bin/texter
 	ls -lh bin/texter | awk '{print "bin/texter: " $5}'
 }

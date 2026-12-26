@@ -1,0 +1,90 @@
+diff --git a/src/config.h b/src/config.h
+index 016cea5..b856a41 100644
+--- a/src/config.h
++++ b/src/config.h
+@@ -375,7 +375,8 @@
+ // NOTE: Following macro depends on config flag that can
+ // be externally defined, so, it needs to be outside EXTERNAL_CONFIG_FLAGS
+ #if SUPPORT_TRACELOG
+-    #define TRACELOG(level, ...) TraceLog(level, __VA_ARGS__)
++    // O texter só mostra mensagens de LOG_ERROR para cima: o texto das outras ficaria à toa no executável.
++    #define TRACELOG(level, ...) ((int)(level) >= LOG_ERROR ? TraceLog(level, __VA_ARGS__) : (void)0)
+ #else
+     #define TRACELOG(level, ...) (void)0
+ #endif
+diff --git a/src/external/glfw/src/input.c b/src/external/glfw/src/input.c
+index b68ddef..ce12761 100755
+--- a/src/external/glfw/src/input.c
++++ b/src/external/glfw/src/input.c
+@@ -26,7 +26,7 @@
+ //========================================================================
+ 
+ #include "internal.h"
+-#include "mappings.h"
++const char* _glfwDefaultMappings[] = {};    // sem controles de jogo
+ 
+ #include <assert.h>
+ #include <float.h>
+diff --git a/src/rglfw.c b/src/rglfw.c
+index f62a929..7c5a696 100644
+--- a/src/rglfw.c
++++ b/src/rglfw.c
+@@ -89,8 +89,14 @@
+ #include "external/glfw/src/window.c"
+ #include "external/glfw/src/input.c"
+ #include "external/glfw/src/vulkan.c"
+-#include "external/glfw/src/egl_context.c"
+-#include "external/glfw/src/osmesa_context.c"
++
++// O texter só usa o contexto OpenGL do próprio macOS, sem EGL nem OSMesa.
++GLFWbool _glfwInitEGL(void) { return GLFW_FALSE; }
++void _glfwTerminateEGL(void) {}
++GLFWbool _glfwCreateContextEGL(_GLFWwindow* window, const _GLFWctxconfig* ctxconfig, const _GLFWfbconfig* fbconfig) { return GLFW_FALSE; }
++GLFWbool _glfwInitOSMesa(void) { return GLFW_FALSE; }
++void _glfwTerminateOSMesa(void) {}
++GLFWbool _glfwCreateContextOSMesa(_GLFWwindow* window, const _GLFWctxconfig* ctxconfig, const _GLFWfbconfig* fbconfig) { return GLFW_FALSE; }
+ 
+ //We need to define this function because GLFW calls it even though raylib does
+ //not use GLFW's Null platform
+@@ -175,7 +181,12 @@ GLFWbool _glfwConnectNull(int platformID, _GLFWplatform* platform)
+     #include "external/glfw/src/posix_module.c"
+     #include "external/glfw/src/posix_thread.c"
+     #include "external/glfw/src/cocoa_init.m"
+-    #include "external/glfw/src/cocoa_joystick.m"
++    // Sem controles de jogo: o macOS nem precisa procurar por eles.
++    GLFWbool _glfwInitJoysticksCocoa(void) { return GLFW_TRUE; }
++    void _glfwTerminateJoysticksCocoa(void) {}
++    GLFWbool _glfwPollJoystickCocoa(_GLFWjoystick* js, int mode) { return GLFW_FALSE; }
++    const char* _glfwGetMappingNameCocoa(void) { return ""; }
++    void _glfwUpdateGamepadGUIDCocoa(char* guid) {}
+     #include "external/glfw/src/cocoa_monitor.m"
+     #include "external/glfw/src/cocoa_window.m"
+     #include "external/glfw/src/macos_time.c"
+diff --git a/src/rlgl.h b/src/rlgl.h
+index 2d85965..3f507a4 100644
+--- a/src/rlgl.h
++++ b/src/rlgl.h
+@@ -872,11 +872,18 @@ RLAPI void rlLoadDrawQuad(void);     // Load and draw a quad
+ #endif
+ 
+ #if defined(GRAPHICS_API_OPENGL_33)
+-    #define GLAD_MALLOC RL_MALLOC
+-    #define GLAD_FREE RL_FREE
+-
+-    #define GLAD_GL_IMPLEMENTATION
+-    #include "external/glad.h"          // GLAD extensions loading library, includes OpenGL headers
++    // O macOS já traz as funções do OpenGL prontas para ligar: o glad, que as carrega uma a uma, não é preciso.
++    #define GL_SILENCE_DEPRECATION
++    #include <OpenGL/gl3.h>
++    #include <OpenGL/gl3ext.h>
++    #define GL_COMPUTE_SHADER 0x91B9    // é do OpenGL 4.3, e os cabeçalhos da Apple param no 4.1
++    typedef void (*GLADloadfunc)(void);
++    #define gladLoadGL(loader) 1
++    // Formatos de textura comprimida, que o texter não usa.
++    #define GLAD_GL_KHR_texture_compression_astc_hdr 0
++    #define GLAD_GL_KHR_texture_compression_astc_ldr 0
++    #define GLAD_GL_EXT_texture_compression_s3tc 0
++    #define GLAD_GL_ARB_ES3_compatibility 0
+ #endif
+ 
+ #if defined(GRAPHICS_API_OPENGL_ES3)

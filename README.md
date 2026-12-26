@@ -2,7 +2,7 @@
 
 Editor de texto para programação, escrito em [Odin](https://odin-lang.org) com
 [raylib](https://www.raylib.com). Pequeno (o binário de produção tem cerca de
-600 KB), rápido e sem perder texto: tem abas, busca incremental, realce de
+450 KB), rápido e sem perder texto: tem abas, busca incremental, realce de
 sintaxe, cliente LSP e diário de recuperação de queda.
 
 ![Abas e realce de sintaxe](docs/capturas/abas.png)
@@ -57,7 +57,9 @@ sintaxe, cliente LSP e diário de recuperação de queda.
 - **macOS**. O editor usa a fonte do sistema (`SFNSMono.ttf`) e o Cocoa para
   acordar a interface quando o servidor de linguagem responde.
 - **Compilador Odin**, versão `dev-2026-12` ou mais nova. O raylib vem junto
-  com o Odin (`vendor:raylib`); não é preciso instalar mais nada.
+  com o Odin (`vendor:raylib`); não é preciso instalar mais nada. O primeiro
+  build de produção baixa o código do raylib (cerca de 3 MB) para compilar uma
+  versão menor dele; os seguintes não usam a internet.
 - **[ols](https://github.com/DanielGavin/ols)** no `PATH` (opcional), para os
   recursos de LSP em arquivos Odin. Sem ele, o editor funciona normalmente, só
   sem completar, documentação e diagnósticos.
@@ -261,6 +263,7 @@ src/
   lsp/           cliente LSP: processo, JSON-RPC e escritor de JSON
   interface/     janela raylib: abas, desenho, comandos, barra de entrada,
                  popups do LSP, fonte e tema
+raylib/          script e correção do raylib menor, usado no build de produção
 recursos/        ícone (SVG e .icns), Info.plist e scripts para gerar o .icns
 docs/capturas/   imagens deste README
 ```
@@ -272,6 +275,17 @@ Fora dos testes, o código não usa `core:fmt` nem `core:log`: os dois trazem o
 `reflect` e a impressão de tipos para o binário, cerca de 165 KB. Para montar
 texto, use `strings` e `strconv` (na interface, `juntar_em`); para o registro,
 `context.logger`, que aponta para o registrador de `arquivos/registro.odin`.
+
+O build de produção não liga o raylib compilado que vem com o Odin, e sim um que
+`raylib/compilar.sh` compila só com o que o texter usa: sem controles de jogo, sem
+o carregador do OpenGL (o macOS já traz as funções prontas) e sem a captura de
+tela, que o raylib grava a cada `F12`. São cerca de 200 KB a menos. Ele fica em
+`bin/raylib` e entra só no texter; o raylib do Odin não é alterado. O build de
+desenvolvimento e os testes continuam com o do Odin.
+
+Quando o Odin trouxer outra versão do raylib, o build de produção para e avisa.
+Atualize `VERSAO` e `COMMIT` em `raylib/compilar.sh` e, se `raylib/enxuto.patch`
+não se aplicar mais, refaça as mudanças dele no código novo.
 
 Para mudar o ícone, edite `recursos/icone.svg` e rode
 `recursos/gerar_icns.sh`, que precisa do macOS 14 ou mais novo. O `.icns`

@@ -15,7 +15,6 @@ Aba :: struct {
 	info_disco:         arquivos.Info_Disco,
 	rolagem:            [2]f32, // em pontos
 	diario:             arquivos.Diario,
-	diario_sem_sync:    bool,
 	alteracoes_salvas:  int, // quantas das alterações pendentes já estão no arquivo salvo
 	cliente:            ^lsp.Cliente, // nil: sem servidor de linguagem
 	uri:                string,
@@ -300,11 +299,11 @@ processar_alteracoes :: proc(app: ^Aplicacao) {
 	sincronizar := time.tick_since(app.ultima_sincronizacao) > INTERVALO_SINCRONIZACAO_DIARIO
 	for aba in app.abas {
 		consumir_alteracoes(app, aba)
-		if sincronizar && aba.diario_sem_sync {
-			if erro := arquivos.sincronizar_diario(&aba.diario); erro != nil {
-				avisar(app, "falha ao sincronizar o diário de recuperação: ", arquivos.mensagem_erro(erro))
-			}
-			aba.diario_sem_sync = false
+		if !sincronizar {
+			continue
+		}
+		if erro := arquivos.sincronizar_diario(&aba.diario); erro != nil {
+			avisar(app, "falha ao sincronizar o diário de recuperação: ", arquivos.mensagem_erro(erro))
 		}
 	}
 	if sincronizar {
@@ -347,9 +346,7 @@ registrar_no_diario :: proc(app: ^Aplicacao, aba: ^Aba) {
 	editor.codificar_alteracoes(&documento.alteracoes, &registros, aba.alteracoes_salvas)
 	if erro := arquivos.anexar_diario(&aba.diario, registros[:]); erro != nil {
 		avisar(app, "falha ao gravar o diário de recuperação: ", arquivos.mensagem_erro(erro))
-		return
 	}
-	aba.diario_sem_sync = true
 }
 
 // Prepara a pasta dos diários e reabre, em abas, o que ficou de sessões que

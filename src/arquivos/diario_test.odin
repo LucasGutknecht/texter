@@ -29,6 +29,22 @@ testar_diario_ida_e_volta :: proc(t: ^testing.T) {
 }
 
 @(test)
+testar_sync_do_diario :: proc(t: ^testing.T) {
+	pasta := criar_pasta_teste(t)
+	defer os.remove_all(pasta)
+
+	diario, _ := criar_diario(pasta, {}, 1)
+	anexar_diario(&diario, transmute([]u8)string("registros"))
+	testing.expect(t, diario.sem_sync)
+	testing.expect_value(t, sincronizar_diario(&diario), nil)
+	testing.expect(t, !diario.sem_sync)
+
+	anexar_diario(&diario, transmute([]u8)string("registros"))
+	descartar_diario(&diario)
+	testing.expect_value(t, sincronizar_diario(&diario), nil)
+}
+
+@(test)
 testar_orfaos_ignoram_processo_vivo :: proc(t: ^testing.T) {
 	pasta := criar_pasta_teste(t)
 	defer os.remove_all(pasta)

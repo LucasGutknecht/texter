@@ -13,8 +13,9 @@ import "core:time"
 // os registros reconstroem o texto. Só se apaga quando o texto é salvo ou
 // descartado de propósito.
 Diario :: struct {
-	arquivo: ^os.File,
-	caminho: string,
+	arquivo:  ^os.File,
+	caminho:  string,
+	sem_sync: bool, // há registros que ainda não passaram por um fsync
 }
 
 Cabecalho_Diario :: struct {
@@ -59,13 +60,20 @@ criar_diario :: proc(pasta: string, cabecalho: Cabecalho_Diario, numero: int) ->
 
 anexar_diario :: proc(diario: ^Diario, dados: []u8) -> Erro {
 	_, erro := os.write(diario.arquivo, dados)
+	diario.sem_sync = true
 	return erro
 }
 
+// Sem registros novos, não faz nada; é o caso do diário que acabou de ser apagado.
+//
 // fsync simples: protege contra queda do sistema sem o custo do F_FULLFSYNC a
 // cada poucos segundos. Uma queda só do editor já não perde nada, porque o
 // que foi escrito está no cache do sistema.
 sincronizar_diario :: proc(diario: ^Diario) -> Erro {
+	if !diario.sem_sync {
+		return nil
+	}
+	diario.sem_sync = false
 	return os.sync(diario.arquivo)
 }
 

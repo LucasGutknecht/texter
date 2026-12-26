@@ -105,7 +105,7 @@ testar_aba_trocada_com_a_barra_aberta :: proc(t: ^testing.T) {
 	}
 }
 
-@(private = "file")
+@(private)
 abrir_texto_selecionado :: proc(app: ^Aplicacao, texto: string, inicio, fim: int) {
 	app.fonte.altura_linha = 20
 	app.fonte.largura = 10
@@ -114,7 +114,7 @@ abrir_texto_selecionado :: proc(app: ^Aplicacao, texto: string, inicio, fim: int
 	documento.cursor = {posicao = fim, ancora = inicio}
 }
 
-@(private = "file")
+@(private)
 destruir_app_de_teste :: proc(app: ^Aplicacao) {
 	for aba in app.abas {
 		destruir_aba(aba)
@@ -124,7 +124,7 @@ destruir_app_de_teste :: proc(app: ^Aplicacao) {
 	destruir_barra_entrada(&app.entrada)
 }
 
-@(private = "file")
+@(private)
 conferir_texto :: proc(t: ^testing.T, app: ^Aplicacao, esperado: string, local := #caller_location) {
 	documento := documento_atual(app)
 	texto, _ := editor.clonar_intervalo(&documento.buffer, 0, editor.tamanho_texto(documento), context.temp_allocator)

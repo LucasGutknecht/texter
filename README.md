@@ -289,4 +289,6 @@ não se aplicar mais, refaça as mudanças dele no código novo.
 
 Para mudar o ícone, edite `recursos/icone.svg` e rode
 `recursos/gerar_icns.sh`, que precisa do macOS 14 ou mais novo. O `.icns`
-gerado fica versionado, para o build não depender do Swift.
+gerado fica versionado, para o build não depender do Swift. As imagens dele são
+recomprimidas sem mudar nenhum pixel, porque o `iconutil` as grava com o dobro
+do tamanho.

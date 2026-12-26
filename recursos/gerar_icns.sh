@@ -16,4 +16,5 @@ for lado in 16 32 128 256 512; do
 	"$temporario/rasterizar" icone.svg "$conjunto/icon_${lado}x${lado}@2x.png" $((lado * 2))
 done
 iconutil -c icns "$conjunto" -o texter.icns
+python3 recomprimir_icns.py texter.icns
 echo "recursos/texter.icns gerado"

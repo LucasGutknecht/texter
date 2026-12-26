@@ -39,6 +39,15 @@ documento_atual :: proc(app: ^Aplicacao) -> ^editor.Documento {
 	return &app.abas[app.atual].documento
 }
 
+mostrar_aba :: proc(app: ^Aplicacao, aba: ^Aba) {
+	for outra, i in app.abas {
+		if outra == aba {
+			app.atual = i
+			return
+		}
+	}
+}
+
 nova_aba :: proc(app: ^Aplicacao) -> ^Aba {
 	aba := new(Aba)
 	aba.documento, _ = editor.criar_documento(nil)
@@ -185,6 +194,7 @@ salvar :: proc(app: ^Aplicacao, aba: ^Aba) -> bool {
 		return false
 	}
 	if aba.caminho == "" {
+		mostrar_aba(app, aba) // a barra vale para a aba em que é aberta
 		abrir_barra(app, .Salvar_Como)
 		return false
 	}

@@ -29,6 +29,10 @@ Modo_Entrada :: enum u8 {
 //
 // Nos modos de caminho, como o find-file do Emacs: lista as entradas da pasta
 // digitada que contêm o termo depois da última barra.
+//
+// O que se confirma vale para `aba`, e não para a atual: um arquivo solto na
+// janela ou uma resposta em segundo plano (definição, referências) pode trocar
+// de aba com a barra aberta.
 Barra_Entrada :: struct {
 	modo:           Modo_Entrada,
 	aba:            ^Aba, // em que a barra foi aberta
@@ -145,7 +149,7 @@ processar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	switch {
 	case rl.IsKeyPressed(.ESCAPE) && barra.modo == .Filtrar_Pasta:
 		fechar_barra(app)
-		filtrar_diretorio(app, aba_atual(app), "")
+		filtrar_diretorio(app, barra.aba, "")
 	case rl.IsKeyPressed(.ESCAPE):
 		fechar_barra(app)
 	case acionada(.ENTER) || acionada(.KP_ENTER):
@@ -154,7 +158,7 @@ processar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 		// Busca incremental: sempre a partir de onde a busca começou.
 		buscar(app, barra.origem_busca, .Proxima)
 	case mudou && barra.modo == .Filtrar_Pasta:
-		filtrar_diretorio(app, aba_atual(app), string(barra.texto[:]))
+		filtrar_diretorio(app, barra.aba, string(barra.texto[:]))
 	}
 }
 
@@ -208,9 +212,9 @@ processar_teclas_caminho :: proc(app: ^Aplicacao, modificadores: Modificadores) 
 processar_setas_filtro :: proc(app: ^Aplicacao, modificadores: Modificadores) -> bool {
 	switch {
 	case acionada(.DOWN), modificadores.controle && acionada(.N):
-		mover_no_diretorio(app, aba_atual(app), 1)
+		mover_no_diretorio(app, app.entrada.aba, 1)
 	case acionada(.UP), modificadores.controle && acionada(.P):
-		mover_no_diretorio(app, aba_atual(app), -1)
+		mover_no_diretorio(app, app.entrada.aba, -1)
 	case:
 		return false
 	}
@@ -266,6 +270,7 @@ candidato_escolhido :: proc(barra: ^Barra_Entrada) -> (caminho: string, eh_pasta
 concluir_caminho :: proc(app: ^Aplicacao, caminho: string) {
 	modo := app.entrada.modo
 	fechar_barra(app)
+	mostrar_aba(app, app.entrada.aba)
 	switch modo {
 	case .Abrir:
 		// Como o find-file do Emacs numa pasta, que abre o dired.
@@ -309,7 +314,8 @@ confirmar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	case .Filtrar_Pasta:
 		// O filtro continua valendo; Enter já abre a entrada escolhida.
 		fechar_barra(app)
-		abrir_entrada(app, aba_atual(app))
+		mostrar_aba(app, barra.aba)
+		abrir_entrada(app, barra.aba)
 	}
 }
 

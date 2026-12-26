@@ -14,6 +14,7 @@ Modo_Entrada :: enum u8 {
 	Nenhum,
 	Abrir,
 	Buscar,
+	Substituir,
 	Salvar_Como,
 	// Operações da visão de pasta (diretorio.odin).
 	Criar_Pasta,
@@ -30,9 +31,12 @@ Modo_Entrada :: enum u8 {
 // digitada que contêm o termo depois da última barra.
 Barra_Entrada :: struct {
 	modo:           Modo_Entrada,
+	aba:            ^Aba, // em que a barra foi aberta
 	texto:          [dynamic]u8,
 	origem_busca:   int, // posição do cursor quando a busca começou
 	sem_ocorrencia: bool,
+	alvo:           [dynamic]u8, // o trecho a substituir, como foi selecionado
+	ocorrencias:    int, // do alvo, no texto todo
 	listagem:       arquivos.Listagem_Pasta,
 	pasta_listada:  [dynamic]u8, // a pasta de `listagem`, para só reler quando ela muda
 	candidatos:     [dynamic]int, // índices em listagem.entradas
@@ -43,6 +47,7 @@ ROTULOS_ENTRADA := [Modo_Entrada]string{
 	.Nenhum      = "",
 	.Abrir       = "abrir: ",
 	.Buscar      = "buscar: ",
+	.Substituir  = "substituir por: ",
 	.Salvar_Como = "salvar como: ",
 	.Criar_Pasta  = "nova pasta: ",
 	.Novo_Arquivo = "novo arquivo: ",
@@ -53,13 +58,14 @@ ROTULOS_ENTRADA := [Modo_Entrada]string{
 
 destruir_barra_entrada :: proc(barra: ^Barra_Entrada) {
 	delete(barra.texto)
+	delete(barra.alvo)
 	delete(barra.pasta_listada)
 	delete(barra.candidatos)
 	arquivos.destruir_listagem(&barra.listagem)
 }
 
 eh_modo_caminho :: proc(modo: Modo_Entrada) -> bool {
-	return modo != .Nenhum && modo != .Buscar && modo != .Filtrar_Pasta
+	return modo != .Nenhum && modo != .Buscar && modo != .Substituir && modo != .Filtrar_Pasta
 }
 
 abrir_barra :: proc(app: ^Aplicacao, modo: Modo_Entrada) {
@@ -68,8 +74,9 @@ abrir_barra :: proc(app: ^Aplicacao, modo: Modo_Entrada) {
 	barra.sem_ocorrencia = false
 	clear(&barra.texto)
 	aba := aba_atual(app)
+	barra.aba = aba
 	switch modo {
-	case .Nenhum:
+	case .Nenhum, .Substituir:
 	case .Abrir, .Salvar_Como, .Criar_Pasta, .Novo_Arquivo:
 		pasta := pasta_da_aba(aba)
 		append(&barra.texto, pasta)
@@ -271,7 +278,7 @@ concluir_caminho :: proc(app: ^Aplicacao, caminho: string) {
 		salvar_como(app, caminho)
 	case .Criar_Pasta, .Novo_Arquivo, .Renomear, .Copiar:
 		executar_operacao_pasta(app, modo, caminho)
-	case .Nenhum, .Buscar, .Filtrar_Pasta:
+	case .Nenhum, .Buscar, .Substituir, .Filtrar_Pasta:
 	}
 }
 
@@ -297,6 +304,8 @@ confirmar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 		}
 	case .Buscar:
 		repetir_busca(app, modificadores.shift ? .Anterior : .Proxima)
+	case .Substituir:
+		confirmar_substituicao(app, modificadores)
 	case .Filtrar_Pasta:
 		// O filtro continua valendo; Enter já abre a entrada escolhida.
 		fechar_barra(app)
@@ -309,17 +318,18 @@ Direcao_Busca :: enum u8 {
 	Anterior,
 }
 
-// Procura o texto da barra (ou a última busca) e seleciona a ocorrência.
+// Procura o texto da barra (ou a última busca, ou o alvo da substituição) e
+// seleciona a ocorrência.
 buscar :: proc(app: ^Aplicacao, a_partir: int, direcao: Direcao_Busca) {
 	if app.entrada.modo == .Buscar {
 		clear(&app.ultima_busca)
 		append(&app.ultima_busca, ..app.entrada.texto[:])
 	}
-	if len(app.ultima_busca) == 0 {
+	busca := busca_atual(app)
+	if len(busca.padrao) == 0 {
 		return
 	}
 	documento := documento_atual(app)
-	busca := editor.preparar_busca(app.ultima_busca[:])
 	posicao: int
 	achou: bool
 	if direcao == .Proxima {
@@ -332,7 +342,11 @@ buscar :: proc(app: ^Aplicacao, a_partir: int, direcao: Direcao_Busca) {
 		avisar(app, "sem ocorrências")
 		return
 	}
-	documento.cursor = {posicao = posicao + len(busca.padrao), ancora = posicao, coluna_desejada = editor.SEM_COLUNA_DESEJADA}
+	selecionar_ocorrencia(app, posicao, len(busca.padrao))
+}
+
+selecionar_ocorrencia :: proc(app: ^Aplicacao, posicao, tamanho: int) {
+	documento_atual(app).cursor = {posicao = posicao + tamanho, ancora = posicao, coluna_desejada = editor.SEM_COLUNA_DESEJADA}
 	revelar_cursor(app)
 }
 
@@ -342,10 +356,18 @@ repetir_busca :: proc(app: ^Aplicacao, direcao: Direcao_Busca) {
 	buscar(app, direcao == .Proxima ? fim : inicio, direcao)
 }
 
-// O padrão a realçar na tela: só enquanto a barra de busca está aberta.
-padrao_realcado :: proc(app: ^Aplicacao) -> []u8 {
-	if app.entrada.modo != .Buscar {
-		return nil
+// Ao substituir, vale a grafia exata do alvo: trocar "nome" não toca em "Nome".
+busca_atual :: proc(app: ^Aplicacao) -> editor.Busca {
+	if app.entrada.modo == .Substituir {
+		return {padrao = app.entrada.alvo[:]}
 	}
-	return app.entrada.texto[:]
+	return editor.preparar_busca(app.ultima_busca[:])
+}
+
+// O que realçar na tela: só enquanto a barra de buscar ou de substituir está aberta.
+busca_realcada :: proc(app: ^Aplicacao) -> editor.Busca {
+	if app.entrada.modo != .Buscar && app.entrada.modo != .Substituir {
+		return {}
+	}
+	return busca_atual(app)
 }

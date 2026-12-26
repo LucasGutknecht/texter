@@ -76,6 +76,15 @@ BUSCA
   Cmd+Shift+G            ocorrência anterior
   Esc                    fechar a barra
 
+SUBSTITUIÇÃO (no arquivo aberto)
+  Cmd+Alt+F              substituir o trecho selecionado (sem seleção, a
+                         palavra sob o cursor); diferencia maiúsculas e
+                         vale também dentro de outras palavras
+  Enter                  trocar só a ocorrência selecionada e ir à próxima
+  Cmd+G                  pular para a próxima (com Shift, a anterior)
+  Cmd+Enter              trocar todas (um Cmd+Z desfaz tudo)
+  Esc                    fechar a barra
+
 SERVIDOR DE LINGUAGEM
   Cmd+I, Ctrl+Espaço     completar
   Cmd+Shift+I            ligar ou desligar o completar automático

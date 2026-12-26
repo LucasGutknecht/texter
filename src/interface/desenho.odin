@@ -168,15 +168,15 @@ desenhar_selecao :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ultima: 
 	}
 }
 
-// Realça as ocorrências da busca nas linhas visíveis (as que atravessam linhas, não).
+// Realça as ocorrências do que se busca ou substitui nas linhas visíveis (as
+// que atravessam linhas, não).
 @(private)
 desenhar_ocorrencias :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ultima: int) {
-	padrao := padrao_realcado(app)
-	if len(padrao) == 0 {
+	busca := busca_realcada(app)
+	if len(busca.padrao) == 0 {
 		return
 	}
 	documento := documento_atual(app)
-	busca := editor.preparar_busca(padrao)
 	rascunho := make([dynamic]u8, context.temp_allocator)
 	for linha in primeira ..= ultima {
 		texto := editor.texto_linha(documento, linha, &rascunho)
@@ -188,11 +188,11 @@ desenhar_ocorrencias :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ulti
 			}
 			inicio := inicio_linha + desde + i
 			coluna_inicio := editor.coluna_visual(documento, inicio)
-			coluna_fim := editor.coluna_visual(documento, inicio + len(padrao))
+			coluna_fim := editor.coluna_visual(documento, inicio + len(busca.padrao))
 			x := x_da_coluna(app, area, coluna_inicio)
 			largura := f32(coluna_fim - coluna_inicio) * app.fonte.largura
 			rl.DrawRectangleRec({x, y_da_linha(app, area, linha), largura, app.fonte.altura_linha}, COR_OCORRENCIA)
-			desde += i + len(padrao)
+			desde += i + len(busca.padrao)
 		}
 	}
 }
@@ -377,12 +377,15 @@ desenhar_status :: proc(app: ^Aplicacao) {
 	if app.entrada.modo != .Nenhum {
 		rl.DrawRectangleRec({0, y, largura_tela, altura}, COR_FUNDO_ENTRADA)
 		x := desenhar_texto(fonte, ROTULOS_ENTRADA[app.entrada.modo], {MARGEM_NUMERACAO, y_texto}, COR_AVISO)
-		cor := app.entrada.sem_ocorrencia ? COR_BYTE_INVALIDO : COR_TEXTO
+		cor := app.entrada.modo == .Buscar && app.entrada.sem_ocorrencia ? COR_BYTE_INVALIDO : COR_TEXTO
 		x = desenhar_texto(fonte, string(app.entrada.texto[:]), {x, y_texto}, cor)
 		x = desenhar_acento_pendente(fonte, {x, y + (altura - fonte.altura_linha) / 2})
 		rl.DrawRectangleRec({x, y + 2, LARGURA_CURSOR, altura - 4}, COR_CURSOR)
 		if eh_modo_caminho(app.entrada.modo) {
 			desenhar_contagem_candidatos(app, y_texto)
+		}
+		if app.entrada.modo == .Substituir {
+			desenhar_dica_substituicao(app, x, y_texto)
 		}
 		return
 	}
@@ -429,6 +432,24 @@ desenhar_contagem_candidatos :: proc(app: ^Aplicacao, y_texto: f32) {
 		strconv.write_int(total[:], i64(len(barra.candidatos)), 10))
 	x := f32(rl.GetScreenWidth()) - f32(len(texto)) * app.fonte.largura - MARGEM_NUMERACAO
 	desenhar_texto(&app.fonte, texto, {x, y_texto}, COR_COMENTARIO)
+}
+
+// As teclas de substituir, à direita da barra; somem se o texto digitado chegar até elas.
+@(private)
+desenhar_dica_substituicao :: proc(app: ^Aplicacao, fim_texto, y_texto: f32) {
+	barra := &app.entrada
+	espaco: [128]u8
+	contagem: [24]u8
+	dica := "nenhuma ocorrência restante   Esc fechar"
+	if barra.ocorrencias > 0 {
+		dica = juntar_em(espaco[:],
+			barra.sem_ocorrencia ? "fim do texto   Cmd+G do começo" : "Enter só esta   Cmd+G pular",
+			"   Cmd+Enter todas (", strconv.write_int(contagem[:], i64(barra.ocorrencias), 10), ")")
+	}
+	x := f32(rl.GetScreenWidth()) - f32(utf8.rune_count_in_string(dica)) * app.fonte.largura - MARGEM_NUMERACAO
+	if x > fim_texto + app.fonte.largura {
+		desenhar_texto(&app.fonte, dica, {x, y_texto}, COR_COMENTARIO)
+	}
 }
 
 // Lista do find-file logo acima da barra, com o escolhido sempre visível.

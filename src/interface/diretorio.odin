@@ -111,7 +111,7 @@ executar_operacao_pasta :: proc(app: ^Aplicacao, modo: Modo_Entrada, caminho: st
 		criar_arquivo_vazio(app, aba, caminho)
 	case .Renomear, .Copiar:
 		mover_ou_copiar(app, aba, modo, caminho)
-	case .Nenhum, .Abrir, .Buscar, .Salvar_Como, .Filtrar_Pasta:
+	case .Nenhum, .Abrir, .Buscar, .Substituir, .Salvar_Como, .Filtrar_Pasta:
 	}
 }
 

@@ -22,6 +22,8 @@ sintaxe, cliente LSP e diário de recuperação de queda.
   formato do `ls -lh`, com teclas para abrir, criar, renomear, copiar e apagar
   o que está sob o cursor.
 - **Busca incremental**, que realça todas as ocorrências enquanto você digita.
+- **Substituir o trecho selecionado**, uma ocorrência de cada vez ou todas do
+  arquivo. Trocar todas é um passo só de desfazer.
 - **Realce de sintaxe** para Odin, C/C++/Objective-C, Go, JavaScript/TypeScript,
   Python e PHP.
 - **Par de parênteses, colchetes e chaves** realçado quando o cursor encosta em
@@ -98,6 +100,7 @@ usam `Cmd`; nos demais sistemas, `Ctrl` no lugar de `Cmd`. Os principais:
 | `Cmd+Z` / `Cmd+Shift+Z` | desfazer / refazer |
 | `Cmd+C` / `Cmd+X` | copiar / recortar (sem seleção, a linha inteira) |
 | `Cmd+F`, `Cmd+G`, `Cmd+Shift+G` | buscar, próxima e anterior ocorrência |
+| `Cmd+Alt+F` | substituir o trecho selecionado |
 | `Cmd+I` ou `Ctrl+Espaço` | completar (LSP) |
 | `Cmd+Shift+I` | ligar ou desligar o completar automático |
 | `Cmd+K` | documentação do símbolo sob o cursor (LSP) |
@@ -118,6 +121,24 @@ só o contêm. `Tab` aceita o escolhido. `Enter` também, menos quando a palavra
 está completa ou quando a lista se abriu sozinha e você ainda não digitou nem
 escolheu nada com as setas: aí ele quebra a linha. Se o `Cmd+I` não achar nada,
 um aviso aparece junto do cursor.
+
+### Substituir
+
+`Cmd+Alt+F` substitui o trecho selecionado no arquivo aberto; sem seleção, a
+palavra sob o cursor. As ocorrências ficam realçadas, e a barra inferior pede o
+texto novo e mostra quantas são.
+
+| Tecla | Ação |
+| --- | --- |
+| `Enter` | trocar só a ocorrência selecionada e ir para a próxima |
+| `Cmd+G` / `Cmd+Shift+G` | ir para a próxima / anterior sem trocar |
+| `Cmd+Enter` | trocar todas, num passo só de desfazer |
+| `Esc` | fechar a barra |
+
+Vale a grafia exata, também dentro de outras palavras: `nome` não casa com
+`Nome`, mas casa com `renomear`. Com o campo vazio, as ocorrências são apagadas.
+O `Enter` para no fim do texto, para nunca trocar de novo o que já foi trocado;
+dali, `Cmd+G` volta ao começo.
 
 ### Abrir e salvar como
 
@@ -216,7 +237,7 @@ O tamanho máximo de arquivo aceito é 1 GB.
 ## Testes
 
 ```sh
-odin test src/editor      # buffer, cursor, histórico, busca, sintaxe e agrupadores
+odin test src/editor      # buffer, cursor, histórico, busca, substituição, sintaxe e agrupadores
 odin test src/arquivos    # leitura, gravação atômica e diário
 odin test src/lsp         # JSON-RPC, URIs e escritor de JSON
 
@@ -234,8 +255,8 @@ odin test src/editor -o:speed -define:DESEMPENHO=true
 src/
   main.odin      ponto de entrada
   editor/        núcleo sem interface: buffer de lacuna, índice de linhas,
-                 cursor, histórico (desfazer/refazer), busca, realce de sintaxe
-                 e pares de agrupadores
+                 cursor, histórico (desfazer/refazer), busca e substituição,
+                 realce de sintaxe e pares de agrupadores
   arquivos/      disco: leitura, gravação atômica, diário de recuperação e registro
   lsp/           cliente LSP: processo, JSON-RPC e escritor de JSON
   interface/     janela raylib: abas, desenho, comandos, barra de entrada,

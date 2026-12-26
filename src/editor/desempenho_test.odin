@@ -13,6 +13,7 @@ LINHAS_ARQUIVO_GRANDE :: 1_000_000
 LIMITE_ABERTURA :: 300 * time.Millisecond
 LIMITE_EDICAO :: 1 * time.Millisecond // por tecla, no meio do arquivo
 LIMITE_LINHAS_TELA :: 1 * time.Millisecond // ler as linhas de uma tela inteira
+LIMITE_SUBSTITUIR_TODAS :: 1 * time.Second // uma ocorrência por linha
 EDICOES_MEDIDAS :: 2_000
 
 @(test)
@@ -59,6 +60,12 @@ testar_desempenho_arquivo_grande :: proc(t: ^testing.T) {
 	tela := time.tick_since(inicio)
 	log.infof("ler 80 linhas: %v (%d bytes)", tela, soma)
 	testing.expect(t, tela < LIMITE_LINHAS_TELA, "leitura de tela acima do limite")
+
+	inicio = time.tick_now()
+	trocadas, _ := substituir_ocorrencias(&documento, {padrao = transmute([]u8)string("ajuste")}, transmute([]u8)string("desconto"))
+	troca := time.tick_since(inicio)
+	log.infof("substituir %d ocorrências: %v", trocadas, troca)
+	testing.expect(t, troca < LIMITE_SUBSTITUIR_TODAS, "substituição acima do limite")
 }
 
 gerar_texto_grande :: proc(linhas: int) -> string {

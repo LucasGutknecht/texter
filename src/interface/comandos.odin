@@ -52,6 +52,10 @@ processar_entrada :: proc(app: ^Aplicacao) {
 		if modificadores.comando && acionada(.G) {
 			repetir_busca(app, modificadores.shift ? .Anterior : .Proxima)
 		}
+		if app.entrada.modo == .Buscar && pediu_substituir(modificadores) {
+			fechar_barra(app) // um aviso só aparece com a barra fechada
+			abrir_substituicao(app)
+		}
 		processar_mouse(app, modificadores)
 		return
 	}
@@ -135,6 +139,8 @@ processar_atalhos :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 		nova_aba(app)
 	case rl.IsKeyPressed(.W):
 		pedir_para_fechar_aba(app, aba_atual(app))
+	case pediu_substituir(modificadores):
+		abrir_substituicao(app)
 	case rl.IsKeyPressed(.F):
 		abrir_barra(app, .Buscar)
 	case rl.IsKeyPressed(.I) && modificadores.shift:
@@ -169,6 +175,11 @@ processar_atalhos :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 @(private)
 pediu_guia_atalhos :: proc(modificadores: Modificadores) -> bool {
 	return modificadores.controle && rl.IsKeyPressed(.H)
+}
+
+@(private)
+pediu_substituir :: proc(modificadores: Modificadores) -> bool {
+	return modificadores.comando && modificadores.alt && rl.IsKeyPressed(.F)
 }
 
 @(private)
@@ -325,7 +336,8 @@ processar_edicao :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	}
 
 	switch {
-	case acionada(.ENTER) || acionada(.KP_ENTER):
+	// Cmd+Enter é da barra de substituir: apertado uma vez a mais, não quebra a linha.
+	case !modificadores.comando && (acionada(.ENTER) || acionada(.KP_ENTER)):
 		quebrar_linha(app)
 	case acionada(.TAB):
 		digitar(app, {'\t'})

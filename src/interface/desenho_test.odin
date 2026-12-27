@@ -36,3 +36,21 @@ testar_trecho_em_linha_dobrada :: proc(t: ^testing.T) {
 		}
 	}
 }
+
+// Só .md e .tex têm contagem, e "salvar como" troca de um tipo para o outro.
+@(test)
+testar_contagem_na_barra :: proc(t: ^testing.T) {
+	app: Aplicacao
+	defer destruir_app_de_teste(&app)
+	abrir_texto_selecionado(&app, "um dois", 0, 3)
+	aba := aba_atual(&app)
+	espaco: [64]u8
+	for caso in ([?][2]string{{"/a.txt", ""}, {"/a.md", "   2 palavras"}, {"/a.txt", ""}, {"/a.tex", "   2 palavras"}}) {
+		definir_caminho(&app, aba, caso[0])
+		editor.contar_palavras(&aba.documento, ORCAMENTO_BYTES_CONTAGEM)
+		testing.expect_value(t, texto_da_contagem(&aba.documento, espaco[:]), caso[1])
+	}
+	digitar(&app, nil)
+	editor.contar_palavras(&aba.documento, ORCAMENTO_BYTES_CONTAGEM)
+	testing.expect_value(t, texto_da_contagem(&aba.documento, espaco[:]), "   1 palavra")
+}

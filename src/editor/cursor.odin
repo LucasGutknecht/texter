@@ -111,7 +111,7 @@ posicao_anterior :: proc(documento: ^Documento, posicao: int) -> int {
 	}
 	// Só aceita o salto se a sequência for válida e terminar exatamente em `posicao`;
 	// senão, anda um byte, como o desenho faz com bytes inválidos.
-	if largura_caractere_em(documento, candidato) == posicao - candidato {
+	if _, largura := caractere_em(documento, candidato); largura == posicao - candidato {
 		return candidato
 	}
 	return posicao - 1
@@ -125,16 +125,17 @@ posicao_seguinte :: proc(documento: ^Documento, posicao: int) -> int {
 	if byte_em(buffer, posicao) == '\r' && posicao + 1 < tamanho_texto(documento) && byte_em(buffer, posicao + 1) == '\n' {
 		return posicao + 2
 	}
-	return posicao + largura_caractere_em(documento, posicao)
+	_, largura := caractere_em(documento, posicao)
+	return posicao + largura
 }
 
 @(private)
-largura_caractere_em :: proc(documento: ^Documento, posicao: int) -> int {
+caractere_em :: proc(documento: ^Documento, posicao: int) -> (caractere: rune, largura: int) {
 	bytes_lidos: [utf8.UTF_MAX]u8
 	quantidade := min(len(bytes_lidos), tamanho_texto(documento) - posicao)
 	copiar_intervalo(&documento.buffer, posicao, posicao + quantidade, bytes_lidos[:])
-	_, largura := utf8.decode_rune_in_bytes(bytes_lidos[:quantidade])
-	return max(largura, 1)
+	caractere, largura = utf8.decode_rune_in_bytes(bytes_lidos[:quantidade])
+	return caractere, max(largura, 1)
 }
 
 @(private)

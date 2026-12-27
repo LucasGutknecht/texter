@@ -142,7 +142,7 @@ aba_vazia_reaproveitavel :: proc(app: ^Aplicacao) -> ^Aba {
 	return nil
 }
 
-// Troca o caminho da aba e escolhe o realce pela extensão.
+// Troca o caminho da aba e escolhe o realce e a contagem de palavras pela extensão.
 definir_caminho :: proc(app: ^Aplicacao, aba: ^Aba, caminho: string) {
 	// `caminho` pode ser o próprio aba.caminho: depois do delete, só `novo` vale.
 	novo := strings.clone(caminho)
@@ -152,6 +152,7 @@ definir_caminho :: proc(app: ^Aplicacao, aba: ^Aba, caminho: string) {
 	if editor.definir_linguagem(&aba.documento, editor.linguagem_da_extensao(extensao)) != nil {
 		avisar(app, "memória insuficiente para o realce de sintaxe")
 	}
+	editor.definir_formato(&aba.documento, editor.formato_da_extensao(extensao))
 	conectar_servidor(app, aba)
 }
 

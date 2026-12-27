@@ -15,6 +15,7 @@ Documento :: struct {
 	historico:       Historico,
 	realce:          Realce,
 	alteracoes:      Alteracoes,
+	contagem:        Contagem_Palavras,
 	final_de_linha:  Final_De_Linha,
 	somente_leitura: bool,
 	colunas_utf16:   bool, // registrar colunas UTF-16 nas alterações (para o LSP)
@@ -139,6 +140,7 @@ definir_linguagem :: proc(documento: ^Documento, linguagem: ^Linguagem) -> runti
 @(private)
 aplicar_troca :: proc(documento: ^Documento, inicio, fim: int, texto: []u8) -> runtime.Allocator_Error {
 	registrar_alteracao(documento, inicio, fim, texto) or_return
+	recomecar_contagem(&documento.contagem)
 	linha := linha_de_posicao(&documento.indice, inicio)
 	linhas_antes := total_linhas(&documento.indice)
 	if fim > inicio {

@@ -98,6 +98,9 @@ desenhar :: proc(app: ^Aplicacao) {
 	if !editor.calcular_estados(documento_atual(app), ultima_calculada, ORCAMENTO_LINHAS_REALCE) {
 		app.redesenhar_logo = true
 	}
+	if !editor.contar_palavras(documento_atual(app), ORCAMENTO_BYTES_CONTAGEM) {
+		app.redesenhar_logo = true
+	}
 
 	// Fundos primeiro e texto depois: alternar entre retângulos e glifos troca de
 	// textura e força o raylib a esvaziar o lote de desenho a cada troca.
@@ -452,15 +455,29 @@ desenhar_status :: proc(app: ^Aplicacao) {
 
 	espaco: [1024]u8
 	numero_linha, numero_coluna: [24]u8
+	espaco_contagem: [64]u8
 	esquerda := juntar_em(espaco[:], nome, marca,
 		"   L ", strconv.write_int(numero_linha[:], i64(linha + 1), 10),
-		", C ", strconv.write_int(numero_coluna[:], i64(coluna + 1), 10))
+		", C ", strconv.write_int(numero_coluna[:], i64(coluna + 1), 10),
+		texto_da_contagem(documento, espaco_contagem[:]))
 	x := desenhar_texto(fonte, esquerda, {MARGEM_NUMERACAO, y_texto}, COR_TEXTO_STATUS)
 	if diagnostico, achou := diagnostico_na_linha(aba, linha); achou {
 		desenhar_texto(fonte, primeira_linha(diagnostico.mensagem), {x + 3 * fonte.largura, y_texto}, cor_da_severidade(diagnostico.severidade))
 	} else {
 		desenhar_texto(fonte, mensagem_atual(app), {x + 3 * fonte.largura, y_texto}, COR_AVISO)
 	}
+}
+
+// "   120 palavras"; vazio se o arquivo não é .md nem .tex, ou se a primeira
+// contagem ainda não chegou ao fim.
+@(private)
+texto_da_contagem :: proc(documento: ^editor.Documento, espaco: []u8) -> string {
+	total, contou := documento.contagem.total.?
+	if !contou {
+		return ""
+	}
+	numero: [24]u8
+	return juntar_em(espaco, "   ", strconv.write_int(numero[:], i64(total), 10), total == 1 ? " palavra" : " palavras")
 }
 
 // "3/120" à direita da barra: o escolhido e quantos casam com o termo.

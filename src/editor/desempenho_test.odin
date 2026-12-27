@@ -15,6 +15,8 @@ LIMITE_EDICAO :: 1 * time.Millisecond // por tecla, no meio do arquivo
 LIMITE_LINHAS_TELA :: 1 * time.Millisecond // ler as linhas de uma tela inteira
 LIMITE_SUBSTITUIR_TODAS :: 1 * time.Second // uma ocorrência por linha
 LIMITE_DOBRAR_LINHA_GIGANTE :: 5 * time.Millisecond // 1 MB numa linha só; cada tecla refaz a dobra algumas vezes
+LIMITE_CONTAR_PALAVRAS :: 3 * time.Millisecond // o que se lê por quadro (ORCAMENTO_BYTES_CONTAGEM, na interface)
+BYTES_CONTADOS_POR_QUADRO :: 128 << 10
 EDICOES_MEDIDAS :: 2_000
 DOBRAS_MEDIDAS :: 20
 
@@ -86,6 +88,30 @@ testar_desempenho_linha_gigante :: proc(t: ^testing.T) {
 	por_dobra := time.tick_since(inicio) / DOBRAS_MEDIDAS
 	log.infof("dobrar uma linha de %d KB em %d fileiras: %v", len(linha) >> 10, fileiras, por_dobra)
 	testing.expect(t, por_dobra < LIMITE_DOBRAR_LINHA_GIGANTE, "dobra acima do limite")
+}
+
+@(test)
+testar_desempenho_contagem :: proc(t: ^testing.T) {
+	when !DESEMPENHO {
+		return
+	}
+	trecho := "1. Um item de lista com `código`, *ênfase* e acentuação.\n\n\\section{Título} Segundo \\cite{autor}, $x$ é $y$ \\% de z.\n"
+	texto := strings.repeat(trecho, 100_000)
+	defer delete(texto)
+	for formato in ([?]Formato_Texto{.Markdown, .Latex}) {
+		documento, _ := criar_documento(transmute([]u8)texto)
+		defer destruir_documento(&documento)
+		definir_formato(&documento, formato)
+		quadros := 1
+		inicio := time.tick_now()
+		for !contar_palavras(&documento, BYTES_CONTADOS_POR_QUADRO) {
+			quadros += 1
+			free_all(context.temp_allocator)
+		}
+		por_quadro := time.tick_since(inicio) / time.Duration(quadros)
+		log.infof("contar as palavras de %d MB em %v: %v por quadro", len(texto) >> 20, formato, por_quadro)
+		testing.expect(t, por_quadro < LIMITE_CONTAR_PALAVRAS, "contagem acima do limite")
+	}
 }
 
 gerar_texto_grande :: proc(linhas: int) -> string {

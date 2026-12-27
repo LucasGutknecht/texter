@@ -29,6 +29,8 @@ sintaxe, cliente LSP e diário de recuperação de queda.
   muda: o arquivo não ganha quebras, e a numeração segue as linhas dele.
 - **Realce de sintaxe** para Odin, C/C++/Objective-C, Go, JavaScript/TypeScript,
   Python e PHP.
+- **Contador de palavras** na barra inferior, em arquivos Markdown e LaTeX. Conta
+  só o que se lê, sem comandos, fórmulas, comentários nem blocos de código.
 - **Par de parênteses, colchetes e chaves** realçado quando o cursor encosta em
   um deles. Os que estão em strings e comentários não contam, e a busca pelo par
   vai até 5.000 linhas de distância.
@@ -145,6 +147,20 @@ Vale a grafia exata, também dentro de outras palavras: `nome` não casa com
 O `Enter` para no fim do texto, para nunca trocar de novo o que já foi trocado;
 dali, `Cmd+G` volta ao começo.
 
+### Contagem de palavras
+
+Num arquivo `.md` ou `.tex`, a barra inferior mostra quantas palavras ele tem.
+Palavra é o que fica entre espaços e tem pelo menos uma letra ou algarismo:
+`guarda-chuva` é uma, e um travessão solto não é nenhuma. Títulos, notas,
+legendas, tabelas e o código no meio da frase contam. Ficam de fora:
+
+- nos dois formatos, os comentários e os blocos de código;
+- no Markdown, o cabeçalho YAML, as tags HTML e os números das listas;
+- no LaTeX, os comandos, as fórmulas, a bibliografia e tudo o que vem antes de
+  `\begin{document}`.
+
+A conta é só do arquivo aberto: os de `\input` e `\include` não são somados.
+
 ### Abrir e salvar como
 
 `Cmd+O` e `Cmd+Shift+S` funcionam como o find-file do Emacs. A barra inferior
@@ -242,7 +258,7 @@ O tamanho máximo de arquivo aceito é 1 GB.
 ## Testes
 
 ```sh
-odin test src/editor      # buffer, cursor, dobra de linhas, histórico, busca, substituição, sintaxe e agrupadores
+odin test src/editor      # buffer, cursor, dobra de linhas, histórico, busca, substituição, sintaxe, agrupadores e contagem
 odin test src/arquivos    # leitura, gravação atômica e diário
 odin test src/lsp         # JSON-RPC, URIs e escritor de JSON
 
@@ -261,7 +277,8 @@ src/
   main.odin      ponto de entrada
   editor/        núcleo sem interface: buffer de lacuna, índice de linhas,
                  cursor, dobra das linhas longas, histórico (desfazer/refazer),
-                 busca e substituição, realce de sintaxe e pares de agrupadores
+                 busca e substituição, realce de sintaxe, pares de agrupadores e
+                 contagem de palavras
   arquivos/      disco: leitura, gravação atômica, diário de recuperação e registro
   lsp/           cliente LSP: processo, JSON-RPC e escritor de JSON
   interface/     janela raylib: abas, desenho, comandos, barra de entrada,

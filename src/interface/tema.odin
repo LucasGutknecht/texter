@@ -38,6 +38,7 @@ COR_DIRETIVA :: rl.Color{224, 108, 117, 255}
 COR_CHAMADA :: rl.Color{97, 175, 239, 255}
 
 ORCAMENTO_LINHAS_REALCE :: 20_000 // linhas tokenizadas por quadro, no máximo
+ORCAMENTO_BYTES_CONTAGEM :: 128 << 10 // lidos por quadro para contar as palavras: cerca de 1 ms
 ALCANCE_LINHAS_PAR :: 5_000 // distância máxima entre os agrupadores de um par realçado
 
 cor_do_token :: proc(tipo: editor.Tipo_Token) -> rl.Color {

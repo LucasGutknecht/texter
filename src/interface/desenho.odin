@@ -1,5 +1,6 @@
 package interface
 
+import "core:slice"
 import "core:strconv"
 import "core:strings"
 import "core:time"
@@ -11,6 +12,15 @@ import "../editor"
 DIGITOS_MINIMOS_NUMERACAO :: 3
 TAMANHO_MAXIMO_NOME :: 255 // de um nome de arquivo, em bytes, no macOS e no Linux
 MARGEM_ABA :: 14
+
+// Uma fileira de uma linha, no lugar em que aparece na janela.
+Fileira_Visivel :: struct {
+	using fileira: editor.Fileira,
+	linha:         int,
+	inicio_linha:  int, // posição no texto
+	texto:         []u8, // da linha inteira
+	x, y:          f32, // canto superior esquerdo, antes do recuo
+}
 
 area_texto :: proc(app: ^Aplicacao) -> rl.Rectangle {
 	x := largura_numeracao(app)
@@ -31,8 +41,13 @@ largura_numeracao :: proc(app: ^Aplicacao) -> f32 {
 	return f32(digitos) * app.fonte.largura + 2 * MARGEM_NUMERACAO
 }
 
-linhas_visiveis :: proc(app: ^Aplicacao) -> int {
-	return max(1, int(area_texto(app).height / app.fonte.altura_linha))
+vista_atual :: proc(app: ^Aplicacao) -> editor.Vista {
+	area := area_texto(app)
+	return {
+		documento = documento_atual(app),
+		colunas   = max(1, int((area.width - 2 * MARGEM_TEXTO) / app.fonte.largura)),
+		fileiras  = max(1, int(area.height / app.fonte.altura_linha)),
+	}
 }
 
 dentro_do_texto :: proc(app: ^Aplicacao, ponto: rl.Vector2) -> bool {
@@ -41,54 +56,43 @@ dentro_do_texto :: proc(app: ^Aplicacao, ponto: rl.Vector2) -> bool {
 
 posicao_do_ponto :: proc(app: ^Aplicacao, ponto: rl.Vector2) -> int {
 	area := area_texto(app)
-	aba := aba_atual(app)
-	linha := int((ponto.y - area.y + aba.rolagem.y) / app.fonte.altura_linha)
-	linha = clamp(linha, 0, editor.total_linhas(&aba.documento.indice) - 1)
+	vista := vista_atual(app)
+	altura := editor.deslocar_vertical(vista, aba_atual(app).rolagem, (ponto.y - area.y) / app.fonte.altura_linha)
 	// +0.5: clicar na metade direita de um caractere põe o cursor depois dele.
-	coluna := int((ponto.x - area.x - MARGEM_TEXTO + aba.rolagem.x) / app.fonte.largura + 0.5)
-	return editor.posicao_na_coluna(&aba.documento, linha, max(coluna, 0))
+	coluna := int((ponto.x - area.x - MARGEM_TEXTO) / app.fonte.largura + 0.5)
+	return editor.posicao_na_tela(vista, altura, coluna)
 }
 
-rolar :: proc(app: ^Aplicacao, delta_x, delta_y: f32) {
+rolar :: proc(app: ^Aplicacao, fileiras: f32) {
 	aba := aba_atual(app)
-	maximo_y := f32(editor.total_linhas(&aba.documento.indice) - 1) * app.fonte.altura_linha
-	aba.rolagem.y = clamp(aba.rolagem.y + delta_y, 0, max(maximo_y, 0))
-	aba.rolagem.x = max(aba.rolagem.x + delta_x, 0)
+	aba.rolagem = editor.deslocar_vertical(vista_atual(app), aba.rolagem, fileiras)
 }
 
 // Rola o mínimo necessário para o cursor ficar visível, com uma folga nas bordas.
 revelar_cursor :: proc(app: ^Aplicacao) {
 	aba := aba_atual(app)
-	documento := &aba.documento
-	area := area_texto(app)
-	altura := app.fonte.altura_linha
-	folga := min(LINHAS_FOLGA_ROLAGEM * altura, area.height / 3)
+	vista := vista_atual(app)
+	altura_janela := area_texto(app).height / app.fonte.altura_linha // em fileiras
+	folga := min(FILEIRAS_FOLGA_ROLAGEM, altura_janela / 3)
 
-	linha := editor.linha_de_posicao(&documento.indice, documento.cursor.posicao)
-	y := f32(linha) * altura
-	if y - folga < aba.rolagem.y {
-		aba.rolagem.y = y - folga
-	} else if y + altura + folga > aba.rolagem.y + area.height {
-		aba.rolagem.y = y + altura + folga - area.height
+	cursor := editor.vertical_da_posicao(vista, aba.documento.cursor.posicao)
+	topo_mais_baixo := editor.deslocar_vertical(vista, cursor, -folga)
+	topo_mais_alto := editor.deslocar_vertical(vista, cursor, 1 + folga - altura_janela)
+	if editor.esta_acima(topo_mais_baixo, aba.rolagem) {
+		aba.rolagem = topo_mais_baixo
+	} else if editor.esta_acima(aba.rolagem, topo_mais_alto) {
+		aba.rolagem = topo_mais_alto
 	}
-
-	x := f32(editor.coluna_visual(documento, documento.cursor.posicao)) * app.fonte.largura
-	largura_util := area.width - 2 * MARGEM_TEXTO
-	if x < aba.rolagem.x {
-		aba.rolagem.x = x
-	} else if x + app.fonte.largura > aba.rolagem.x + largura_util {
-		aba.rolagem.x = x + app.fonte.largura - largura_util
-	}
-	rolar(app, 0, 0)
 }
 
 desenhar :: proc(app: ^Aplicacao) {
 	rl.ClearBackground(COR_FUNDO)
 	area := area_texto(app)
-	primeira, ultima := faixa_visivel(app)
+	rolar(app, 0) // uma edição ou outra largura da janela pode ter encurtado a linha do topo
+	fileiras := fileiras_visiveis(app, area)
 	// O par de um agrupador pode estar abaixo da tela, e a busca por ele só
 	// enxerga linhas já calculadas.
-	ultima_calculada := min(ultima + ALCANCE_LINHAS_PAR, editor.total_linhas(&documento_atual(app).indice) - 1)
+	ultima_calculada := min(slice.last(fileiras).linha + ALCANCE_LINHAS_PAR, editor.total_linhas(&documento_atual(app).indice) - 1)
 	// Se o realce não terminou dentro do orçamento, a tela sai com o melhor
 	// palpite e o próximo quadro continua o cálculo.
 	if !editor.calcular_estados(documento_atual(app), ultima_calculada, ORCAMENTO_LINHAS_REALCE) {
@@ -97,109 +101,129 @@ desenhar :: proc(app: ^Aplicacao) {
 
 	// Fundos primeiro e texto depois: alternar entre retângulos e glifos troca de
 	// textura e força o raylib a esvaziar o lote de desenho a cada troca.
-	desenhar_fundos(app, area, primeira, ultima)
-	rascunho := make([dynamic]u8, context.temp_allocator)
-	tokens := make([dynamic]editor.Token, context.temp_allocator)
-	for linha in primeira ..= ultima {
-		desenhar_linha(app, area, linha, &rascunho, &tokens)
-	}
-	desenhar_cursor(app, area)
-	desenhar_numeracao(app, area, primeira, ultima)
+	desenhar_fundos(app, area, fileiras)
+	desenhar_textos(app, fileiras)
+	desenhar_cursor(app, fileiras)
+	desenhar_numeracao(app, area, fileiras)
 	desenhar_abas(app)
 	desenhar_status(app)
 	desenhar_candidatos_caminho(app)
-	desenhar_popups(app, area)
+	desenhar_popups(app, area, fileiras)
 	if app.mostrar_desempenho {
 		desenhar_desempenho(app)
 	}
 }
 
+// De cima para baixo; sempre há pelo menos uma.
 @(private)
-faixa_visivel :: proc(app: ^Aplicacao) -> (primeira, ultima: int) {
-	total := editor.total_linhas(&documento_atual(app).indice)
-	primeira = min(int(aba_atual(app).rolagem.y / app.fonte.altura_linha), total - 1)
-	ultima = min(total - 1, primeira + linhas_visiveis(app) + 1)
-	return
-}
-
-@(private)
-y_da_linha :: proc(app: ^Aplicacao, area: rl.Rectangle, linha: int) -> f32 {
-	return area.y + f32(linha) * app.fonte.altura_linha - aba_atual(app).rolagem.y
-}
-
-@(private)
-x_da_coluna :: proc(app: ^Aplicacao, area: rl.Rectangle, coluna: int) -> f32 {
-	return area.x + MARGEM_TEXTO + f32(coluna) * app.fonte.largura - aba_atual(app).rolagem.x
-}
-
-@(private)
-desenhar_fundos :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ultima: int) {
-	documento := documento_atual(app)
-	if !editor.tem_selecao(documento.cursor) {
-		linha := editor.linha_de_posicao(&documento.indice, documento.cursor.posicao)
-		rl.DrawRectangleRec({area.x, y_da_linha(app, area, linha), area.width, app.fonte.altura_linha}, COR_LINHA_ATUAL)
-	}
-	desenhar_ocorrencias(app, area, primeira, ultima)
-	desenhar_par_agrupadores(app, area, primeira, ultima)
-	desenhar_diagnosticos(app, area, primeira, ultima)
-	if editor.tem_selecao(documento.cursor) {
-		desenhar_selecao(app, area, primeira, ultima)
-	}
-}
-
-@(private)
-desenhar_selecao :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ultima: int) {
-	documento := documento_atual(app)
-	indice := &documento.indice
-	inicio_selecao, fim_selecao := editor.selecao(documento.cursor)
-	linha_inicio := max(primeira, editor.linha_de_posicao(indice, inicio_selecao))
-	linha_fim := min(ultima, editor.linha_de_posicao(indice, fim_selecao))
-	for linha in linha_inicio ..= linha_fim {
-		inicio := max(inicio_selecao, editor.inicio_linha(indice, linha))
-		fim_visivel := editor.fim_visivel_linha(documento, linha)
-		coluna_inicio := editor.coluna_visual(documento, inicio)
-		coluna_fim := editor.coluna_visual(documento, min(fim_selecao, fim_visivel))
-		if fim_selecao > fim_visivel {
-			coluna_fim += 1 // a quebra de linha também está selecionada
+fileiras_visiveis :: proc(app: ^Aplicacao, area: rl.Rectangle) -> []Fileira_Visivel {
+	vista := vista_atual(app)
+	rolagem := aba_atual(app).rolagem
+	indice := &vista.documento.indice
+	visiveis := make([dynamic]Fileira_Visivel, context.temp_allocator)
+	// Só a linha que atravessa a lacuna do buffer é copiada para o rascunho, e
+	// não há duas: os textos das outras apontam para o próprio buffer.
+	rascunho := make([dynamic]u8, context.temp_allocator)
+	distancia := -rolagem.fileiras // do topo da janela ao da fileira, em fileiras
+	for linha in rolagem.linha ..< editor.total_linhas(indice) {
+		texto := editor.texto_linha(vista.documento, linha, &rascunho)
+		divisao := editor.dividir_em_fileiras(texto, vista.colunas)
+		for fileira in editor.proxima_fileira(&divisao) {
+			y := area.y + distancia * app.fonte.altura_linha
+			if y >= area.y + area.height && len(visiveis) > 0 {
+				return visiveis[:]
+			}
+			if distancia > -1 {
+				append(&visiveis, Fileira_Visivel{fileira, linha, editor.inicio_linha(indice, linha), texto, area.x + MARGEM_TEXTO, y})
+			}
+			distancia += 1
 		}
-		x := x_da_coluna(app, area, coluna_inicio)
-		largura := f32(coluna_fim - coluna_inicio) * app.fonte.largura
-		rl.DrawRectangleRec({x, y_da_linha(app, area, linha), largura, app.fonte.altura_linha}, COR_SELECAO)
+	}
+	return visiveis[:]
+}
+
+// Onde o trecho [inicio, fim) do texto aparece na fileira; toca = false se é só
+// em outras. Um trecho vazio aparece, sem largura, na fileira da sua posição.
+@(private)
+retangulo_do_trecho :: proc(fonte: ^Fonte, fileira: Fileira_Visivel, inicio, fim: int) -> (retangulo: rl.Rectangle, toca: bool) {
+	inicio_na_linha := max(inicio - fileira.inicio_linha, fileira.inicio)
+	fim_na_linha := max(fim, inicio + 1) - fileira.inicio_linha
+	if !editor.contem_posicao(fileira, inicio_na_linha) || fim_na_linha <= inicio_na_linha {
+		return
+	}
+	coluna_inicio := editor.coluna_na_fileira(fileira.texto, fileira, inicio_na_linha)
+	coluna_fim := editor.coluna_na_fileira(fileira.texto, fileira, fim - fileira.inicio_linha)
+	x := fileira.x + f32(coluna_inicio) * fonte.largura
+	return {x, fileira.y, f32(coluna_fim - coluna_inicio) * fonte.largura, fonte.altura_linha}, true
+}
+
+@(private)
+desenhar_fundos :: proc(app: ^Aplicacao, area: rl.Rectangle, fileiras: []Fileira_Visivel) {
+	tem_selecao := editor.tem_selecao(documento_atual(app).cursor)
+	if !tem_selecao {
+		desenhar_linha_atual(app, area, fileiras)
+	}
+	desenhar_ocorrencias(app, fileiras)
+	desenhar_par_agrupadores(app, fileiras)
+	desenhar_diagnosticos(app, fileiras)
+	if tem_selecao {
+		desenhar_selecao(app, fileiras)
+	}
+}
+
+// Todas as fileiras da linha do cursor, para se ver que são uma linha só.
+@(private)
+desenhar_linha_atual :: proc(app: ^Aplicacao, area: rl.Rectangle, fileiras: []Fileira_Visivel) {
+	documento := documento_atual(app)
+	linha := editor.linha_de_posicao(&documento.indice, documento.cursor.posicao)
+	for fileira in fileiras {
+		if fileira.linha == linha {
+			rl.DrawRectangleRec({area.x, fileira.y, area.width, app.fonte.altura_linha}, COR_LINHA_ATUAL)
+		}
+	}
+}
+
+@(private)
+desenhar_selecao :: proc(app: ^Aplicacao, fileiras: []Fileira_Visivel) {
+	inicio, fim := editor.selecao(documento_atual(app).cursor)
+	for fileira in fileiras {
+		retangulo := retangulo_do_trecho(&app.fonte, fileira, inicio, fim) or_continue
+		if fileira.ultima && fim > fileira.inicio_linha + fileira.fim {
+			retangulo.width += app.fonte.largura // a quebra de linha também está selecionada
+		}
+		rl.DrawRectangleRec(retangulo, COR_SELECAO)
 	}
 }
 
 // Realça as ocorrências do que se busca ou substitui nas linhas visíveis (as
 // que atravessam linhas, não).
 @(private)
-desenhar_ocorrencias :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ultima: int) {
+desenhar_ocorrencias :: proc(app: ^Aplicacao, fileiras: []Fileira_Visivel) {
 	busca := busca_realcada(app)
-	if len(busca.padrao) == 0 {
+	tamanho := len(busca.padrao)
+	if tamanho == 0 {
 		return
 	}
-	documento := documento_atual(app)
-	rascunho := make([dynamic]u8, context.temp_allocator)
-	for linha in primeira ..= ultima {
-		texto := editor.texto_linha(documento, linha, &rascunho)
-		inicio_linha := editor.inicio_linha(&documento.indice, linha)
-		for desde := 0; desde < len(texto); {
-			i := editor.indice_em(texto[desde:], busca)
+	for fileira in fileiras {
+		// Um pouco além da fileira, para achar também as ocorrências cortadas pela dobra.
+		ate := min(fileira.fim + tamanho - 1, len(fileira.texto))
+		for desde := max(fileira.inicio - tamanho + 1, 0); desde < ate; {
+			i := editor.indice_em(fileira.texto[desde:ate], busca)
 			if i < 0 {
 				break
 			}
-			inicio := inicio_linha + desde + i
-			coluna_inicio := editor.coluna_visual(documento, inicio)
-			coluna_fim := editor.coluna_visual(documento, inicio + len(busca.padrao))
-			x := x_da_coluna(app, area, coluna_inicio)
-			largura := f32(coluna_fim - coluna_inicio) * app.fonte.largura
-			rl.DrawRectangleRec({x, y_da_linha(app, area, linha), largura, app.fonte.altura_linha}, COR_OCORRENCIA)
-			desde += i + len(busca.padrao)
+			inicio := fileira.inicio_linha + desde + i
+			if retangulo, toca := retangulo_do_trecho(&app.fonte, fileira, inicio, inicio + tamanho); toca {
+				rl.DrawRectangleRec(retangulo, COR_OCORRENCIA)
+			}
+			desde += i + tamanho
 		}
 	}
 }
 
 // Realça o parêntese, colchete ou chave encostado no cursor e o seu par.
 @(private)
-desenhar_par_agrupadores :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ultima: int) {
+desenhar_par_agrupadores :: proc(app: ^Aplicacao, fileiras: []Fileira_Visivel) {
 	aba := aba_atual(app)
 	documento := &aba.documento
 	if editor.tem_selecao(documento.cursor) || eh_diretorio(aba) || eh_lista_locais(aba) {
@@ -209,49 +233,56 @@ desenhar_par_agrupadores :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, 
 	if !achou {
 		return
 	}
-	for posicao in par {
-		linha := editor.linha_de_posicao(&documento.indice, posicao)
-		if linha < primeira || linha > ultima {
-			continue
+	for fileira in fileiras {
+		for posicao in par {
+			if retangulo, toca := retangulo_do_trecho(&app.fonte, fileira, posicao, posicao + 1); toca {
+				rl.DrawRectangleRec(retangulo, COR_PAR_AGRUPADORES)
+			}
 		}
-		x := x_da_coluna(app, area, editor.coluna_visual(documento, posicao))
-		rl.DrawRectangleRec({x, y_da_linha(app, area, linha), app.fonte.largura, app.fonte.altura_linha}, COR_PAR_AGRUPADORES)
 	}
 }
 
 @(private)
-desenhar_linha :: proc(app: ^Aplicacao, area: rl.Rectangle, linha: int, rascunho: ^[dynamic]u8, tokens: ^[dynamic]editor.Token) {
-	fonte := &app.fonte
-	documento := documento_atual(app)
-	texto := editor.texto_linha(documento, linha, rascunho)
-	aba := aba_atual(app)
+desenhar_textos :: proc(app: ^Aplicacao, fileiras: []Fileira_Visivel) {
+	tokens := make([dynamic]editor.Token, context.temp_allocator)
+	restantes: []editor.Token
+	for fileira, i in fileiras {
+		if i == 0 || fileira.linha != fileiras[i - 1].linha {
+			tokens_da_aba(aba_atual(app), fileira.linha, fileira.texto, &tokens)
+			restantes = tokens[:]
+		}
+		restantes = desenhar_fileira(&app.fonte, fileira, restantes)
+	}
+}
+
+@(private)
+tokens_da_aba :: proc(aba: ^Aba, linha: int, texto: []u8, tokens: ^[dynamic]editor.Token) {
 	switch {
 	case eh_diretorio(aba):
 		tokens_do_diretorio(aba, linha, texto, tokens)
 	case eh_lista_locais(aba):
 		tokens_dos_locais(linha, texto, tokens)
 	case:
-		editor.tokens_da_linha(documento, linha, texto, tokens)
+		editor.tokens_da_linha(&aba.documento, linha, texto, tokens)
 	}
-	proximo_token := 0
-	y := y_da_linha(app, area, linha) + (fonte.altura_linha - fonte.tamanho) / 2
-	limite_esquerdo := area.x
-	limite_direito := area.x + area.width
+}
 
-	coluna := 0
-	for i := 0; i < len(texto); {
-		caractere, tamanho := utf8.decode_rune_in_bytes(texto[i:])
-		x := x_da_coluna(app, area, coluna)
-		if x > limite_direito {
-			break
+// Devolve os tokens que sobram para as fileiras de baixo da mesma linha.
+@(private)
+desenhar_fileira :: proc(fonte: ^Fonte, fileira: Fileira_Visivel, tokens: []editor.Token) -> (restantes: []editor.Token) {
+	restantes = tokens
+	y := fileira.y + (fonte.altura_linha - fonte.tamanho) / 2
+	coluna := fileira.coluna_inicio
+	for i := fileira.inicio; i < fileira.fim; {
+		caractere, tamanho := utf8.decode_rune_in_bytes(fileira.texto[i:])
+		for len(restantes) > 0 && restantes[0].fim <= i {
+			restantes = restantes[1:]
 		}
-		for proximo_token < len(tokens) && tokens[proximo_token].fim <= i {
-			proximo_token += 1
-		}
-		if x + fonte.largura > limite_esquerdo && caractere != ' ' && caractere != '\t' {
+		if caractere != ' ' && caractere != '\t' {
+			x := fileira.x + f32(fileira.recuo + coluna - fileira.coluna_inicio) * fonte.largura
 			cor := COR_TEXTO
-			if proximo_token < len(tokens) && tokens[proximo_token].inicio <= i {
-				cor = cor_do_token(tokens[proximo_token].tipo)
+			if len(restantes) > 0 && restantes[0].inicio <= i {
+				cor = cor_do_token(restantes[0].tipo)
 			}
 			if caractere == utf8.RUNE_ERROR && tamanho == 1 {
 				desenhar_caractere(fonte, CARACTERE_SUBSTITUTO, {x, y}, COR_BYTE_INVALIDO)
@@ -262,21 +293,30 @@ desenhar_linha :: proc(app: ^Aplicacao, area: rl.Rectangle, linha: int, rascunho
 		coluna = editor.avancar_coluna(coluna, caractere)
 		i += tamanho
 	}
+	return
 }
 
 @(private)
-desenhar_cursor :: proc(app: ^Aplicacao, area: rl.Rectangle) {
-	documento := documento_atual(app)
-	linha := editor.linha_de_posicao(&documento.indice, documento.cursor.posicao)
-	x := x_da_coluna(app, area, editor.coluna_visual(documento, documento.cursor.posicao))
-	if x < area.x {
+desenhar_cursor :: proc(app: ^Aplicacao, fileiras: []Fileira_Visivel) {
+	ponto, visivel := ponto_do_cursor(app, fileiras)
+	if !visivel {
 		return
 	}
-	y := y_da_linha(app, area, linha)
 	if app.entrada.modo == .Nenhum {
-		x = desenhar_acento_pendente(&app.fonte, {x, y})
+		ponto.x = desenhar_acento_pendente(&app.fonte, ponto)
 	}
-	rl.DrawRectangleRec({x, y, LARGURA_CURSOR, app.fonte.altura_linha}, COR_CURSOR)
+	rl.DrawRectangleRec({ponto.x, ponto.y, LARGURA_CURSOR, app.fonte.altura_linha}, COR_CURSOR)
+}
+
+// O topo do cursor na janela.
+ponto_do_cursor :: proc(app: ^Aplicacao, fileiras: []Fileira_Visivel) -> (ponto: rl.Vector2, visivel: bool) {
+	posicao := documento_atual(app).cursor.posicao
+	for fileira in fileiras {
+		if retangulo, toca := retangulo_do_trecho(&app.fonte, fileira, posicao, posicao); toca {
+			return {retangulo.x, retangulo.y}, true
+		}
+	}
+	return
 }
 
 // Sublinhado, no lugar em que vai entrar, por cima do que estiver à direita do
@@ -295,17 +335,20 @@ desenhar_acento_pendente :: proc(fonte: ^Fonte, posicao: rl.Vector2) -> f32 {
 }
 
 @(private)
-desenhar_numeracao :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ultima: int) {
+desenhar_numeracao :: proc(app: ^Aplicacao, area: rl.Rectangle, fileiras: []Fileira_Visivel) {
 	fonte := &app.fonte
 	documento := documento_atual(app)
 	rl.DrawRectangleRec({0, area.y, area.x, area.height}, COR_FUNDO_NUMERACAO)
 	linha_cursor := editor.linha_de_posicao(&documento.indice, documento.cursor.posicao)
 	numero: [24]u8
-	for linha in primeira ..= ultima {
-		texto := strconv.write_int(numero[:], i64(linha + 1), 10)
+	for fileira in fileiras {
+		if fileira.numero > 0 {
+			continue // a linha já tem o número na primeira fileira
+		}
+		texto := strconv.write_int(numero[:], i64(fileira.linha + 1), 10)
 		x := area.x - MARGEM_NUMERACAO - f32(len(texto)) * fonte.largura
-		y := y_da_linha(app, area, linha) + (fonte.altura_linha - fonte.tamanho) / 2
-		desenhar_texto(fonte, texto, {x, y}, linha == linha_cursor ? COR_NUMERACAO_ATUAL : COR_NUMERACAO)
+		y := fileira.y + (fonte.altura_linha - fonte.tamanho) / 2
+		desenhar_texto(fonte, texto, {x, y}, fileira.linha == linha_cursor ? COR_NUMERACAO_ATUAL : COR_NUMERACAO)
 	}
 }
 
@@ -513,7 +556,7 @@ PASSO_ONDULADO :: 3
 
 // Sublinhado ondulado sob o trecho de cada diagnóstico visível.
 @(private)
-desenhar_diagnosticos :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ultima: int) {
+desenhar_diagnosticos :: proc(app: ^Aplicacao, fileiras: []Fileira_Visivel) {
 	aba := aba_atual(app)
 	if len(aba.diagnosticos) == 0 || aba.cliente == nil {
 		return
@@ -521,21 +564,17 @@ desenhar_diagnosticos :: proc(app: ^Aplicacao, area: rl.Rectangle, primeira, ult
 	documento := &aba.documento
 	for diagnostico in aba.diagnosticos {
 		intervalo := diagnostico.intervalo
-		if intervalo.end.line < primeira || intervalo.start.line > ultima {
+		if intervalo.end.line < fileiras[0].linha || intervalo.start.line > slice.last(fileiras).linha {
 			continue
 		}
 		inicio := posicao_do_servidor(documento, intervalo.start, aba.cliente.utf16)
 		fim := max(posicao_do_servidor(documento, intervalo.end, aba.cliente.utf16), inicio)
-		linha_inicio := editor.linha_de_posicao(&documento.indice, inicio)
-		linha_fim := editor.linha_de_posicao(&documento.indice, fim)
-		cor := cor_da_severidade(diagnostico.severidade)
-		for linha in max(linha_inicio, primeira) ..= min(linha_fim, ultima) {
-			coluna_inicio := linha == linha_inicio ? editor.coluna_visual(documento, inicio) : 0
-			coluna_fim := editor.coluna_visual(documento, linha == linha_fim ? fim : editor.fim_visivel_linha(documento, linha))
+		for fileira in fileiras {
+			trecho := retangulo_do_trecho(&app.fonte, fileira, inicio, fim) or_continue
 			// Trecho vazio (comum em "falta algo aqui") ainda marca um caractere.
-			coluna_fim = max(coluna_fim, coluna_inicio + 1)
-			y := y_da_linha(app, area, linha) + app.fonte.altura_linha - ALTURA_ONDULADO - 1
-			desenhar_ondulado(x_da_coluna(app, area, coluna_inicio), x_da_coluna(app, area, coluna_fim), y, cor)
+			largura := max(trecho.width, app.fonte.largura)
+			y := trecho.y + trecho.height - ALTURA_ONDULADO - 1
+			desenhar_ondulado(trecho.x, trecho.x + largura, y, cor_da_severidade(diagnostico.severidade))
 		}
 	}
 }

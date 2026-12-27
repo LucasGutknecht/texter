@@ -3,7 +3,7 @@ package editor
 import "core:unicode/utf8"
 
 // `ancora` é a outra ponta da seleção; sem seleção, ancora == posicao.
-// `coluna_desejada` guarda a coluna visual ao subir/descer por linhas mais
+// `coluna_desejada` guarda a coluna da tela ao subir/descer por fileiras mais
 // curtas; SEM_COLUNA_DESEJADA manda recalcular.
 Cursor :: struct {
 	posicao:         int,
@@ -38,15 +38,16 @@ selecao :: proc(cursor: Cursor) -> (inicio, fim: int) {
 }
 
 // Para onde o cursor vai com o movimento; não altera o documento.
-destino_movimento :: proc(documento: ^Documento, movimento: Movimento, linhas_por_pagina: int) -> int {
+destino_movimento :: proc(vista: Vista, movimento: Movimento) -> int {
+	documento := vista.documento
 	posicao := documento.cursor.posicao
 	switch movimento {
 	case .Esquerda:         return posicao_anterior(documento, posicao)
 	case .Direita:          return posicao_seguinte(documento, posicao)
-	case .Cima:             return posicao_linhas_acima(documento, -1)
-	case .Baixo:            return posicao_linhas_acima(documento, 1)
-	case .Pagina_Cima:      return posicao_linhas_acima(documento, -linhas_por_pagina)
-	case .Pagina_Baixo:     return posicao_linhas_acima(documento, linhas_por_pagina)
+	case .Cima:             return posicao_fileiras_abaixo(vista, -1)
+	case .Baixo:            return posicao_fileiras_abaixo(vista, 1)
+	case .Pagina_Cima:      return posicao_fileiras_abaixo(vista, -vista.fileiras)
+	case .Pagina_Baixo:     return posicao_fileiras_abaixo(vista, vista.fileiras)
 	case .Palavra_Esquerda: return palavra_anterior(documento, posicao)
 	case .Palavra_Direita:  return palavra_seguinte(documento, posicao)
 	case .Inicio_Linha:     return inicio_inteligente(documento, posicao)
@@ -58,18 +59,16 @@ destino_movimento :: proc(documento: ^Documento, movimento: Movimento, linhas_po
 }
 
 // Move o cursor e desfaz a seleção.
-mover_cursor :: proc(documento: ^Documento, movimento: Movimento, linhas_por_pagina: int) {
-	destino := destino_movimento(documento, movimento, linhas_por_pagina)
-	manter_coluna(documento, movimento)
-	documento.cursor.posicao = destino
-	documento.cursor.ancora = destino
+mover_cursor :: proc(vista: Vista, movimento: Movimento) {
+	estender_selecao(vista, movimento)
+	vista.documento.cursor.ancora = vista.documento.cursor.posicao
 }
 
 // Move só a ponta do cursor, estendendo a seleção.
-estender_selecao :: proc(documento: ^Documento, movimento: Movimento, linhas_por_pagina: int) {
-	destino := destino_movimento(documento, movimento, linhas_por_pagina)
-	manter_coluna(documento, movimento)
-	documento.cursor.posicao = destino
+estender_selecao :: proc(vista: Vista, movimento: Movimento) {
+	destino := destino_movimento(vista, movimento)
+	manter_coluna(vista, movimento)
+	vista.documento.cursor.posicao = destino
 }
 
 colocar_cursor :: proc(documento: ^Documento, posicao: int) {
@@ -88,24 +87,6 @@ coluna_visual :: proc(documento: ^Documento, posicao: int) -> int {
 		i += largura
 	}
 	return coluna
-}
-
-// A posição da linha mais próxima da coluna visual pedida, sem passar dela.
-posicao_na_coluna :: proc(documento: ^Documento, linha, coluna_alvo: int) -> int {
-	rascunho := make([dynamic]u8, context.temp_allocator)
-	texto := texto_linha(documento, linha, &rascunho)
-	coluna := 0
-	i := 0
-	for i < len(texto) {
-		caractere, largura := utf8.decode_rune_in_bytes(texto[i:])
-		proxima := avancar_coluna(coluna, caractere)
-		if proxima > coluna_alvo {
-			break
-		}
-		coluna = proxima
-		i += largura
-	}
-	return inicio_linha(&documento.indice, linha) + i
 }
 
 avancar_coluna :: proc(coluna: int, caractere: rune) -> int {
@@ -162,29 +143,31 @@ eh_continuacao :: proc(valor: u8) -> bool {
 }
 
 @(private)
-manter_coluna :: proc(documento: ^Documento, movimento: Movimento) {
+manter_coluna :: proc(vista: Vista, movimento: Movimento) {
+	cursor := &vista.documento.cursor
 	#partial switch movimento {
 	case .Cima, .Baixo, .Pagina_Cima, .Pagina_Baixo:
-		if documento.cursor.coluna_desejada == SEM_COLUNA_DESEJADA {
-			documento.cursor.coluna_desejada = coluna_visual(documento, documento.cursor.posicao)
+		if cursor.coluna_desejada == SEM_COLUNA_DESEJADA {
+			cursor.coluna_desejada = coluna_na_tela(vista, cursor.posicao)
 		}
 	case:
-		documento.cursor.coluna_desejada = SEM_COLUNA_DESEJADA
+		cursor.coluna_desejada = SEM_COLUNA_DESEJADA
 	}
 }
 
 @(private)
-posicao_linhas_acima :: proc(documento: ^Documento, deslocamento: int) -> int {
-	linha_atual := linha_de_posicao(&documento.indice, documento.cursor.posicao)
-	coluna := documento.cursor.coluna_desejada
+posicao_fileiras_abaixo :: proc(vista: Vista, fileiras: int) -> int {
+	cursor := vista.documento.cursor
+	coluna := cursor.coluna_desejada
 	if coluna == SEM_COLUNA_DESEJADA {
-		coluna = coluna_visual(documento, documento.cursor.posicao)
+		coluna = coluna_na_tela(vista, cursor.posicao)
 	}
-	destino := clamp(linha_atual + deslocamento, 0, total_linhas(&documento.indice) - 1)
-	if destino == linha_atual {
-		return deslocamento < 0 ? 0 : tamanho_texto(documento)
+	atual := vertical_da_posicao(vista, cursor.posicao)
+	destino := deslocar_vertical(vista, atual, f32(fileiras))
+	if destino == atual {
+		return fileiras < 0 ? 0 : tamanho_texto(vista.documento)
 	}
-	return posicao_na_coluna(documento, destino, coluna)
+	return posicao_na_tela(vista, destino, coluna)
 }
 
 // Primeiro caractere não branco da linha; se o cursor já está nele, o início da linha.

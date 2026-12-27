@@ -75,22 +75,24 @@ testar_movimento_crlf_e_utf8 :: proc(t: ^testing.T) {
 testar_colunas_com_tab :: proc(t: ^testing.T) {
 	documento, _ := criar_documento(transmute([]u8)string("\tab\n"))
 	defer destruir_documento(&documento)
+	vista := Vista{documento = &documento, colunas = 80, fileiras = 10}
 
 	testing.expect_value(t, coluna_visual(&documento, 1), TAMANHO_TAB)
-	testing.expect_value(t, posicao_na_coluna(&documento, 0, TAMANHO_TAB + 1), 2)
-	testing.expect_value(t, posicao_na_coluna(&documento, 0, 2), 0)
-	testing.expect_value(t, posicao_na_coluna(&documento, 1, 50), 4)
+	testing.expect_value(t, posicao_na_tela(vista, {linha = 0}, TAMANHO_TAB + 1), 2)
+	testing.expect_value(t, posicao_na_tela(vista, {linha = 0}, 2), 0)
+	testing.expect_value(t, posicao_na_tela(vista, {linha = 1}, 50), 4)
 }
 
 @(test)
 testar_movimento_vertical_mantem_coluna :: proc(t: ^testing.T) {
 	documento, _ := criar_documento(transmute([]u8)string("abcdef\nab\nabcdef"))
 	defer destruir_documento(&documento)
+	vista := Vista{documento = &documento, colunas = 80, fileiras = 10}
 
 	colocar_cursor(&documento, 5)
-	mover_cursor(&documento, .Baixo, 1)
+	mover_cursor(vista, .Baixo)
 	testing.expect_value(t, documento.cursor.posicao, 9)
-	mover_cursor(&documento, .Baixo, 1)
+	mover_cursor(vista, .Baixo)
 	testing.expect_value(t, documento.cursor.posicao, 15)
 }
 

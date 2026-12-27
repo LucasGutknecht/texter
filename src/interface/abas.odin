@@ -13,7 +13,7 @@ Aba :: struct {
 	documento:          editor.Documento,
 	caminho:            string, // absoluto; vazio para um texto ainda sem arquivo
 	info_disco:         arquivos.Info_Disco,
-	rolagem:            [2]f32, // em pontos
+	rolagem:            editor.Posicao_Vertical, // o que está no topo da janela
 	diario:             arquivos.Diario,
 	alteracoes_salvas:  int, // quantas das alterações pendentes já estão no arquivo salvo
 	cliente:            ^lsp.Cliente, // nil: sem servidor de linguagem

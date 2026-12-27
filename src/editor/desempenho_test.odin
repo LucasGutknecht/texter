@@ -14,7 +14,9 @@ LIMITE_ABERTURA :: 300 * time.Millisecond
 LIMITE_EDICAO :: 1 * time.Millisecond // por tecla, no meio do arquivo
 LIMITE_LINHAS_TELA :: 1 * time.Millisecond // ler as linhas de uma tela inteira
 LIMITE_SUBSTITUIR_TODAS :: 1 * time.Second // uma ocorrência por linha
+LIMITE_DOBRAR_LINHA_GIGANTE :: 5 * time.Millisecond // 1 MB numa linha só; cada tecla refaz a dobra algumas vezes
 EDICOES_MEDIDAS :: 2_000
+DOBRAS_MEDIDAS :: 20
 
 @(test)
 testar_desempenho_arquivo_grande :: proc(t: ^testing.T) {
@@ -66,6 +68,24 @@ testar_desempenho_arquivo_grande :: proc(t: ^testing.T) {
 	troca := time.tick_since(inicio)
 	log.infof("substituir %d ocorrências: %v", trocadas, troca)
 	testing.expect(t, troca < LIMITE_SUBSTITUIR_TODAS, "substituição acima do limite")
+}
+
+@(test)
+testar_desempenho_linha_gigante :: proc(t: ^testing.T) {
+	when !DESEMPENHO {
+		return
+	}
+	linha := strings.repeat(`{"nome": "João", "valor": 10.5}, `, 30_000)
+	defer delete(linha)
+
+	fileiras: int
+	inicio := time.tick_now()
+	for _ in 0 ..< DOBRAS_MEDIDAS {
+		fileiras = contar_fileiras(transmute([]u8)linha, 120)
+	}
+	por_dobra := time.tick_since(inicio) / DOBRAS_MEDIDAS
+	log.infof("dobrar uma linha de %d KB em %d fileiras: %v", len(linha) >> 10, fileiras, por_dobra)
+	testing.expect(t, por_dobra < LIMITE_DOBRAR_LINHA_GIGANTE, "dobra acima do limite")
 }
 
 gerar_texto_grande :: proc(linhas: int) -> string {

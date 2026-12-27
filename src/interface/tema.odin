@@ -9,8 +9,8 @@ FATOR_ALTURA_LINHA :: 1.45
 MARGEM_TEXTO :: 8 // espaço entre a numeração e o texto, em pontos
 MARGEM_NUMERACAO :: 12
 LARGURA_CURSOR :: 2
-LINHAS_FOLGA_ROLAGEM :: 2 // linhas visíveis mantidas entre o cursor e a borda
-VELOCIDADE_ROLAGEM :: 3 // linhas por "clique" da roda do mouse
+FILEIRAS_FOLGA_ROLAGEM :: 2 // fileiras visíveis mantidas entre o cursor e a borda
+VELOCIDADE_ROLAGEM :: 3 // fileiras por "clique" da roda do mouse
 
 LARGURA_JANELA_INICIAL :: 1100
 ALTURA_JANELA_INICIAL :: 750

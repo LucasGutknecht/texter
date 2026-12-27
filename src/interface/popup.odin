@@ -422,25 +422,21 @@ inicio_da_palavra :: proc(documento: ^editor.Documento, posicao: int) -> int {
 // ---------------------------------------------------------------------------
 // Desenho
 
-desenhar_popups :: proc(app: ^Aplicacao, area: rl.Rectangle) {
+// Ao rolar o cursor para fora da janela, o popup some com ele.
+desenhar_popups :: proc(app: ^Aplicacao, area: rl.Rectangle, fileiras: []Fileira_Visivel) {
+	cursor, visivel := ponto_do_cursor(app, fileiras)
+	if !visivel {
+		return
+	}
 	if completar_aberto(app) {
-		desenhar_completar(app, area)
+		desenhar_completar(app, area, cursor)
 	} else if app.hover.texto != "" {
-		desenhar_hover(app, area)
+		desenhar_hover(app, area, cursor)
 	}
 }
 
-// Canto do cursor na tela: abaixo da linha dele.
 @(private)
-ponto_do_cursor :: proc(app: ^Aplicacao, area: rl.Rectangle) -> rl.Vector2 {
-	documento := documento_atual(app)
-	linha := editor.linha_de_posicao(&documento.indice, documento.cursor.posicao)
-	coluna := editor.coluna_visual(documento, documento.cursor.posicao)
-	return {x_da_coluna(app, area, coluna), y_da_linha(app, area, linha)}
-}
-
-@(private)
-desenhar_completar :: proc(app: ^Aplicacao, area: rl.Rectangle) {
+desenhar_completar :: proc(app: ^Aplicacao, area: rl.Rectangle, cursor: rl.Vector2) {
 	popup := &app.completar
 	fonte := &app.fonte
 	primeiro := clamp(popup.selecionado - ITENS_VISIVEIS_COMPLETAR + 1, 0, max(len(popup.visiveis) - ITENS_VISIVEIS_COMPLETAR, 0))
@@ -452,7 +448,7 @@ desenhar_completar :: proc(app: ^Aplicacao, area: rl.Rectangle) {
 		colunas = max(colunas, utf8.rune_count_in_string(item.rotulo) + 2 + utf8.rune_count_in_string(item.detalhe))
 	}
 	colunas = min(colunas, COLUNAS_MAXIMAS_POPUP)
-	caixa := caixa_perto_do_cursor(app, area, f32(colunas) * fonte.largura + 16, f32(ultimo - primeiro) * fonte.altura_linha)
+	caixa := caixa_perto_do_cursor(app, area, cursor, {f32(colunas) * fonte.largura + 16, f32(ultimo - primeiro) * fonte.altura_linha})
 	rl.DrawRectangleRec(caixa, COR_FUNDO_POPUP)
 
 	espaco: [COLUNAS_MAXIMAS_POPUP * 4]u8
@@ -472,7 +468,7 @@ desenhar_completar :: proc(app: ^Aplicacao, area: rl.Rectangle) {
 }
 
 @(private)
-desenhar_hover :: proc(app: ^Aplicacao, area: rl.Rectangle) {
+desenhar_hover :: proc(app: ^Aplicacao, area: rl.Rectangle, cursor: rl.Vector2) {
 	fonte := &app.fonte
 	linhas := make([dynamic]string, context.temp_allocator)
 	colunas := 0
@@ -485,7 +481,7 @@ desenhar_hover :: proc(app: ^Aplicacao, area: rl.Rectangle) {
 		colunas = max(colunas, min(utf8.rune_count_in_string(linha), COLUNAS_MAXIMAS_POPUP))
 	}
 	altura := f32(len(linhas)) * fonte.altura_linha + 8
-	caixa := caixa_perto_do_cursor(app, area, f32(colunas) * fonte.largura + 16, altura)
+	caixa := caixa_perto_do_cursor(app, area, cursor, {f32(colunas) * fonte.largura + 16, altura})
 	rl.DrawRectangleRec(caixa, COR_FUNDO_POPUP)
 	espaco: [COLUNAS_MAXIMAS_POPUP * 4]u8
 	for linha, i in linhas {
@@ -494,16 +490,15 @@ desenhar_hover :: proc(app: ^Aplicacao, area: rl.Rectangle) {
 	}
 }
 
-// Abaixo da linha do cursor; se não couber, acima dela. Nunca sai da área de texto.
+// Abaixo da fileira do cursor; se não couber, acima dela. Nunca sai da área de texto.
 @(private)
-caixa_perto_do_cursor :: proc(app: ^Aplicacao, area: rl.Rectangle, largura, altura: f32) -> rl.Rectangle {
-	ponto := ponto_do_cursor(app, area)
-	y := ponto.y + app.fonte.altura_linha
-	if y + altura > area.y + area.height {
-		y = max(area.y, ponto.y - altura)
+caixa_perto_do_cursor :: proc(app: ^Aplicacao, area: rl.Rectangle, cursor, tamanho: rl.Vector2) -> rl.Rectangle {
+	y := cursor.y + app.fonte.altura_linha
+	if y + tamanho.y > area.y + area.height {
+		y = max(area.y, cursor.y - tamanho.y)
 	}
-	x := clamp(ponto.x, area.x, max(area.x, area.x + area.width - largura))
-	return {x, y, largura, altura}
+	x := clamp(cursor.x, area.x, max(area.x, area.x + area.width - tamanho.x))
+	return {x, y, tamanho.x, tamanho.y}
 }
 
 @(private)

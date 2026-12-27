@@ -60,7 +60,7 @@ MOVIMENTO E SELEÇÃO
   Esquerda, Direita      um caractere
   Alt+Esquerda/Direita   uma palavra
   Cmd+Esquerda/Direita   início ou fim da linha
-  Cima, Baixo            uma linha
+  Cima, Baixo            uma linha (numa linha dobrada, uma fileira)
   Cmd+Cima/Baixo         início ou fim do texto
   Home, End              início ou fim da linha (com Cmd, do texto)
   PageUp, PageDown       uma página
@@ -68,6 +68,8 @@ MOVIMENTO E SELEÇÃO
   clique duplo           seleciona a palavra
   Shift+clique           estende a seleção até o clique
   arrastar               seleciona
+  Uma linha mais larga que a janela aparece dobrada em fileiras, e só a
+  primeira tem número. O arquivo não muda.
 
 BUSCA
   Cmd+F                  buscar (incremental, enquanto digita)

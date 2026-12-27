@@ -269,15 +269,15 @@ processar_movimento :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	}
 	documento := documento_atual(app)
 	editor.fechar_grupo(&documento.historico)
-	linhas_pagina := linhas_visiveis(app)
+	vista := vista_atual(app)
 	if modificadores.shift {
-		editor.estender_selecao(documento, movimento, linhas_pagina)
+		editor.estender_selecao(vista, movimento)
 	} else if editor.tem_selecao(documento.cursor) && (movimento == .Esquerda || movimento == .Direita) {
 		// Com seleção, ← e → só recolhem a seleção para a ponta correspondente.
 		inicio, fim := editor.selecao(documento.cursor)
 		editor.colocar_cursor(documento, movimento == .Esquerda ? inicio : fim)
 	} else {
-		editor.mover_cursor(documento, movimento, linhas_pagina)
+		editor.mover_cursor(vista, movimento)
 	}
 	revelar_cursor(app)
 }
@@ -399,16 +399,15 @@ quebrar_linha :: proc(app: ^Aplicacao) {
 apagar_para :: proc(app: ^Aplicacao, movimento: editor.Movimento) {
 	documento := documento_atual(app)
 	if !editor.tem_selecao(documento.cursor) {
-		documento.cursor.ancora = editor.destino_movimento(documento, movimento, 0)
+		documento.cursor.ancora = editor.destino_movimento(vista_atual(app), movimento)
 	}
 	digitar(app, nil)
 }
 
 @(private)
 processar_mouse :: proc(app: ^Aplicacao, modificadores: Modificadores) {
-	roda := rl.GetMouseWheelMoveV()
-	if roda != {} {
-		rolar(app, -roda.x * app.fonte.largura * VELOCIDADE_ROLAGEM, -roda.y * app.fonte.altura_linha * VELOCIDADE_ROLAGEM)
+	if roda := rl.GetMouseWheelMoveV(); roda.y != 0 {
+		rolar(app, -roda.y * VELOCIDADE_ROLAGEM)
 	}
 
 	mouse := rl.GetMousePosition()

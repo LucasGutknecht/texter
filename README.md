@@ -24,6 +24,9 @@ sintaxe, cliente LSP e diário de recuperação de queda.
 - **Busca incremental**, que realça todas as ocorrências enquanto você digita.
 - **Substituir o trecho selecionado**, uma ocorrência de cada vez ou todas do
   arquivo. Trocar todas é um passo só de desfazer.
+- **Linhas longas dobradas**: a linha que chega à borda da janela continua na
+  fileira de baixo, dobrada entre palavras e com a mesma indentação. Só a tela
+  muda: o arquivo não ganha quebras, e a numeração segue as linhas dele.
 - **Realce de sintaxe** para Odin, C/C++/Objective-C, Go, JavaScript/TypeScript,
   Python e PHP.
 - **Par de parênteses, colchetes e chaves** realçado quando o cursor encosta em
@@ -239,7 +242,7 @@ O tamanho máximo de arquivo aceito é 1 GB.
 ## Testes
 
 ```sh
-odin test src/editor      # buffer, cursor, histórico, busca, substituição, sintaxe e agrupadores
+odin test src/editor      # buffer, cursor, dobra de linhas, histórico, busca, substituição, sintaxe e agrupadores
 odin test src/arquivos    # leitura, gravação atômica e diário
 odin test src/lsp         # JSON-RPC, URIs e escritor de JSON
 
@@ -247,7 +250,7 @@ odin test src/lsp         # JSON-RPC, URIs e escritor de JSON
 odin test src/lsp -define:TESTE_OLS=true
 odin test src/interface -define:TESTE_OLS=true   # completar, sem abrir janela
 
-# Desempenho com 1 milhão de linhas, no binário otimizado:
+# Desempenho com 1 milhão de linhas e com uma linha de 1 MB, no binário otimizado:
 odin test src/editor -o:speed -define:DESEMPENHO=true
 ```
 
@@ -257,8 +260,8 @@ odin test src/editor -o:speed -define:DESEMPENHO=true
 src/
   main.odin      ponto de entrada
   editor/        núcleo sem interface: buffer de lacuna, índice de linhas,
-                 cursor, histórico (desfazer/refazer), busca e substituição,
-                 realce de sintaxe e pares de agrupadores
+                 cursor, dobra das linhas longas, histórico (desfazer/refazer),
+                 busca e substituição, realce de sintaxe e pares de agrupadores
   arquivos/      disco: leitura, gravação atômica, diário de recuperação e registro
   lsp/           cliente LSP: processo, JSON-RPC e escritor de JSON
   interface/     janela raylib: abas, desenho, comandos, barra de entrada,

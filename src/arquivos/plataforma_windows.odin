@@ -95,3 +95,34 @@ apagar_caminho :: proc(caminho: string) -> os.Error {
 	}
 	return os.remove(caminho)
 }
+
+// Heapsort in-place, O(n log n), sem importar outro runtime C (e sem alocar).
+@(private)
+ordenar_entradas :: proc(lidas: []Entrada_Pasta) {
+	for i := len(lidas) / 2 - 1; i >= 0; i -= 1 {
+		descer_heap(lidas, i, len(lidas))
+	}
+	for fim := len(lidas) - 1; fim > 0; fim -= 1 {
+		lidas[0], lidas[fim] = lidas[fim], lidas[0]
+		descer_heap(lidas, 0, fim)
+	}
+}
+
+@(private)
+descer_heap :: proc(entradas: []Entrada_Pasta, raiz, limite: int) {
+	raiz := raiz
+	for {
+		filho := raiz * 2 + 1
+		if filho >= limite {
+			return
+		}
+		if filho + 1 < limite && comparar_sem_caixa(entradas[filho].nome, entradas[filho + 1].nome) < 0 {
+			filho += 1
+		}
+		if comparar_sem_caixa(entradas[raiz].nome, entradas[filho].nome) >= 0 {
+			return
+		}
+		entradas[raiz], entradas[filho] = entradas[filho], entradas[raiz]
+		raiz = filho
+	}
+}

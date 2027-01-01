@@ -1,5 +1,6 @@
 package arquivos
 
+import "core:c/libc"
 import "core:os"
 import "core:strings"
 import "core:sys/posix"
@@ -73,4 +74,12 @@ apagar_caminho :: proc(caminho: string) -> os.Error {
 		return os.remove_all(caminho)
 	}
 	return os.remove(caminho)
+}
+
+// O qsort do sistema em vez do slice.sort_by: a versão genérica custa ~33 KB no binário.
+@(private)
+ordenar_entradas :: proc(lidas: []Entrada_Pasta) {
+	libc.qsort(raw_data(lidas), len(lidas), size_of(Entrada_Pasta), proc "c" (a, b: rawptr) -> libc.int {
+		return libc.int(comparar_sem_caixa((^Entrada_Pasta)(a).nome, (^Entrada_Pasta)(b).nome))
+	})
 }

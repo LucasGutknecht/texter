@@ -1,7 +1,6 @@
 package arquivos
 
 import "base:runtime"
-import "core:c/libc"
 import "core:os"
 import "core:strings"
 
@@ -40,10 +39,7 @@ listar_pasta :: proc(pasta: string, alocador := context.allocator) -> (listagem:
 	if _, erro_leitura := os.read_directory_iterator_error(&iterador); erro_leitura != nil {
 		return {}, erro_leitura
 	}
-	// O qsort do sistema em vez do slice.sort_by: a versão genérica custa ~33 KB no binário.
-	libc.qsort(raw_data(lidas), len(lidas), size_of(Entrada_Pasta), proc "c" (a, b: rawptr) -> libc.int {
-		return libc.int(comparar_sem_caixa((^Entrada_Pasta)(a).nome, (^Entrada_Pasta)(b).nome))
-	})
+	ordenar_entradas(lidas[:])
 	return guardar_listagem(lidas[:], alocador)
 }
 

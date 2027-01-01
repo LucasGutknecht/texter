@@ -1,0 +1,48 @@
+name: Texter Windows x64
+on:
+  push:
+    branches: [build/windows-x64]
+    paths: ['src/**', 'build-windows.ps1']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Odin dev-2026-12
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'odin.zip'
+          Invoke-WebRequest 'https://github.com/odin-lang/Odin/releases/download/dev-2026-12/odin-windows-amd64-dev-2026-12.zip' -OutFile $zip
+          $dest = Join-Path $env:RUNNER_TEMP 'odin'
+          Expand-Archive $zip $dest
+          $exe = Get-ChildItem $dest -Recurse -Filter odin.exe | Select-Object -First 1
+          if (-not $exe) { throw 'odin.exe não encontrado' }
+          $exe.Directory.FullName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Compilar e testar
+        shell: pwsh
+        run: ./build-windows.ps1 -Test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: texter-windows-x64
+          path: bin/texter.exe
+          if-no-files-found: error
+  release:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: texter-windows-x64
+          path: bin
+      - name: Publicar executável de prévia para Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "windows-x64-${{ github.run_id }}" bin/texter.exe --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Texter Windows x64 (prévia)" --prerelease --notes "Build Windows x64 do commit ${{ github.sha }}. Prévia de portabilidade; testes automatizados executados, interface gráfica ainda não validada manualmente."

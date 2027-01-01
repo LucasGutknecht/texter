@@ -13,7 +13,11 @@ if ($LASTEXITCODE -ne 0) { $failures += 'build' }
 if ($Test) {
     foreach ($package in @('src/editor', 'src/arquivos', 'src/lsp', 'src/interface')) {
         if ($package -eq 'src/interface') {
-            & odin test $package -linker:msvc -o:speed $raylibLinker
+            # O runner de testes do Odin também usa libucrt estática. A DLL
+            # isola seu runtime do runtime da raylib; o EXE acima continua estático.
+            $odinRoot = (& odin root).Trim()
+            Copy-Item (Join-Path $odinRoot 'vendor/raylib/windows/raylib.dll') bin/raylib.dll -Force
+            & odin test $package -linker:msvc -o:speed -define:RAYLIB_SHARED=true -out:bin/interface-test.exe
         } else {
             & odin test $package -linker:msvc -o:speed
         }

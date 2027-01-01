@@ -40,16 +40,21 @@ nome_do_grupo :: proc(nomes: ^Cache_Nomes, gid: u32) -> string {
 	return nome
 }
 
-// O GLFW está ligado estaticamente com o raylib, assim como no macOS.
-foreign import glfw_do_raylib "system:Kernel32.lib"
+when ODIN_TEST {
+	// Nos testes sem janela, não há fila de eventos para acordar.
+	acordar_interface :: proc "c" () {}
+} else {
+	// O GLFW está ligado estaticamente com o raylib, assim como no macOS.
+	foreign import glfw_do_raylib "system:Kernel32.lib"
 
-@(default_calling_convention = "c")
-foreign glfw_do_raylib {
-	glfwPostEmptyEvent :: proc() ---
-}
+	@(default_calling_convention = "c")
+	foreign glfw_do_raylib {
+		glfwPostEmptyEvent :: proc() ---
+	}
 
-acordar_interface :: proc "c" () {
-	glfwPostEmptyEvent()
+	acordar_interface :: proc "c" () {
+		glfwPostEmptyEvent()
+	}
 }
 
 // O Windows entrega os caracteres compostos pelo GLFW.

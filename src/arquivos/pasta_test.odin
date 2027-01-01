@@ -155,7 +155,7 @@ when ODIN_OS == .Windows {
 		testing.expect_value(t, pasta, `C:\Users\eu\`)
 		testing.expect_value(t, termo, "arq")
 		testing.expect_value(t, subir_pasta("C:/"), "C:/")
-		novo, ok := aplicar_atalho_de_pasta("C:/Users//", "C:/Users/eu")
+		novo, ok := aplicar_atalho_de_pasta("C:/Users//", "C:/Users/eu", context.temp_allocator)
 		testing.expect(t, ok)
 		testing.expect_value(t, novo, "C:/")
 	}

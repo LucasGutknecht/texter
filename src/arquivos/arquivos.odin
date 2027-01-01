@@ -6,9 +6,6 @@ import "core:bytes"
 import "core:io"
 import "core:os"
 import "core:strings"
-when ODIN_OS != .Windows {
-	import "core:sys/posix"
-}
 import "core:time"
 
 Erro_Arquivo :: enum u8 {
@@ -134,39 +131,6 @@ salvar_atomico :: proc(caminho: string, partes: ..[]u8) -> (info: Info_Disco, er
 	return info_disco(destino)
 }
 
-// Caminho real, sem links; se o arquivo ainda não existe, o próprio caminho.
-resolver_link :: proc(caminho: string) -> string {
-	when ODIN_OS == .Windows {
-		// Resolve o destino de links e junctions, sem substituir o link ao salvar.
-		destino := caminho
-		for _ in 0 ..< 40 {
-			estado, erro := os.lstat(destino, context.temp_allocator)
-			if erro != nil || estado.type != .Symlink {
-				return destino
-			}
-			alvo, erro_alvo := os.read_link(destino, context.temp_allocator)
-			if erro_alvo != nil || alvo == "" {
-				return caminho
-			}
-			if !os.is_absolute_path(alvo) {
-				alvo, erro_alvo = os.join_path({os.dir(destino), alvo}, context.temp_allocator)
-				if erro_alvo != nil {
-					return caminho
-				}
-			}
-			destino = alvo
-		}
-		return caminho
-	} else {
-		caminho_c := strings.clone_to_cstring(caminho, context.temp_allocator)
-		resolvido: [posix.PATH_MAX]u8
-		if posix.realpath(caminho_c, raw_data(resolvido[:])) == nil {
-			return caminho
-		}
-		return strings.clone_from_cstring(cstring(raw_data(resolvido[:])), context.temp_allocator)
-	}
-}
-
 // Como os.get_absolute_path, mas aceita um arquivo que ainda não existe (o
 // realpath recusa): resolve a pasta, que precisa existir, e junta o nome. Assim
 // o arquivo novo já tem o caminho canônico que terá depois de salvo, e a busca
@@ -178,15 +142,16 @@ caminho_absoluto :: proc(caminho: string, alocador := context.allocator) -> (abs
 			return "", .Not_Exist
 		}
 		return strings.clone(completo, alocador), nil
+	} else {
+		absoluto, erro = os.get_absolute_path(caminho, alocador)
+		if erro != .Not_Exist {
+			return
+		}
+		pasta, nome := os.split_path(caminho)
+		pasta_absoluta := os.get_absolute_path(pasta, context.temp_allocator) or_return
+		juntado, erro_juntar := os.join_path({pasta_absoluta, nome}, alocador)
+		return juntado, erro_juntar
 	}
-	absoluto, erro = os.get_absolute_path(caminho, alocador)
-	if erro != .Not_Exist {
-		return
-	}
-	pasta, nome := os.split_path(caminho)
-	pasta_absoluta := os.get_absolute_path(pasta, context.temp_allocator) or_return
-	juntado, erro_juntar := os.join_path({pasta_absoluta, nome}, alocador)
-	return juntado, erro_juntar
 }
 
 @(private)
@@ -206,19 +171,6 @@ gravar_e_fechar :: proc(arquivo: ^os.File, permissoes: os.Permissions, partes: [
 		os.fchange_mode(arquivo, permissoes) or_return
 	}
 	return sincronizar_com_disco(arquivo)
-}
-
-@(private)
-sincronizar_com_disco :: proc(arquivo: ^os.File) -> os.Error {
-	// No macOS o fsync não esvazia o cache do próprio disco; F_FULLFSYNC sim.
-	// Alguns sistemas de arquivos não o aceitam, e aí o fsync é o melhor possível.
-	when ODIN_OS == .Darwin {
-		F_FULLFSYNC :: 51
-		if posix.fcntl(posix.FD(os.fd(arquivo)), posix.FCNTL_Cmd(F_FULLFSYNC)) != -1 {
-			return nil
-		}
-	}
-	return os.sync(arquivo)
 }
 
 // Garante que a troca de nome também chegou ao disco. Falhar aqui não

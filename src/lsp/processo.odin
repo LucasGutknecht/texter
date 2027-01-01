@@ -5,9 +5,6 @@ import "core:os"
 import "core:sync"
 import "core:thread"
 import "core:time"
-when ODIN_OS == .Windows {
-	import win32 "core:sys/windows"
-}
 
 // O servidor roda num processo separado, com três threads:
 //   - leitura: separa as mensagens que chegam e as põe na fila de entrada;
@@ -49,14 +46,11 @@ iniciar_processo :: proc(comando: []string, pasta: string, acordar: proc "c" ())
 	stderr_leitura, stderr_escrita := os.pipe() or_return
 
 	when ODIN_OS == .Windows {
-		// CreatePipe entrega as duas pontas herdáveis; o filho só deve herdar as suas.
-		for arquivo in ([3]^os.File{stdin_escrita, stdout_leitura, stderr_leitura}) {
-			if !win32.SetHandleInformation(win32.HANDLE(os.fd(arquivo)), win32.HANDLE_FLAG_INHERIT, 0) {
-				for ponta in ([6]^os.File{stdin_leitura, stdin_escrita, stdout_leitura, stdout_escrita, stderr_leitura, stderr_escrita}) {
-					os.close(ponta)
-				}
-				return nil, .Permission_Denied
+		if !limitar_heranca_pipes({stdin_escrita, stdout_leitura, stderr_leitura}) {
+			for ponta in ([6]^os.File{stdin_leitura, stdin_escrita, stdout_leitura, stdout_escrita, stderr_leitura, stderr_escrita}) {
+				os.close(ponta)
 			}
+			return nil, .Permission_Denied
 		}
 	}
 	processo, erro_inicio := os.process_start({

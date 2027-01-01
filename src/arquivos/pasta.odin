@@ -4,12 +4,6 @@ import "base:runtime"
 import "core:c/libc"
 import "core:os"
 import "core:strings"
-when ODIN_OS == .Windows {
-	import "core:time"
-}
-when ODIN_OS != .Windows {
-	import "core:sys/posix"
-}
 
 Entrada_Pasta :: struct {
 	nome:          string, // nome e alvo_link apontam para dentro de Listagem_Pasta.textos
@@ -51,60 +45,6 @@ listar_pasta :: proc(pasta: string, alocador := context.allocator) -> (listagem:
 		return libc.int(comparar_sem_caixa((^Entrada_Pasta)(a).nome, (^Entrada_Pasta)(b).nome))
 	})
 	return guardar_listagem(lidas[:], alocador)
-}
-
-// Os dados do lstat do caminho, com o nome dado; os textos ficam no temp_allocator.
-ler_entrada :: proc(caminho, nome: string) -> (entrada: Entrada_Pasta, ok: bool) {
-	when ODIN_OS == .Windows {
-		estado, erro := os.lstat(caminho, context.temp_allocator)
-		if erro != nil {
-			return {}, false
-		}
-		modo := transmute(u32)estado.mode
-		switch estado.type {
-		case .Directory: modo |= 0o040000
-		case .Symlink:   modo |= 0o120000
-		case:            modo |= 0o100000
-		}
-		entrada = {
-			nome = strings.clone(nome, context.temp_allocator),
-			eh_pasta = estado.type == .Directory,
-			modo = modo,
-			links = 1,
-			tamanho = estado.size,
-			modificado_em = time.to_unix_seconds(estado.modification_time),
-		}
-		if estado.type == .Symlink {
-			entrada.alvo_link, _ = os.read_link(caminho, context.temp_allocator)
-			entrada.eh_pasta = os.is_dir(caminho)
-		}
-		return entrada, true
-	} else {
-		caminho_c := strings.clone_to_cstring(caminho, context.temp_allocator)
-		estado: posix.stat_t
-		if posix.lstat(caminho_c, &estado) != .OK {
-			return {}, false
-		}
-		entrada = {
-			nome = strings.clone(nome, context.temp_allocator),
-			eh_pasta = posix.S_ISDIR(estado.st_mode),
-			modo = u32(transmute(posix._mode_t)estado.st_mode),
-			links = u64(estado.st_nlink),
-			dono = u32(estado.st_uid),
-			grupo = u32(estado.st_gid),
-			tamanho = i64(estado.st_size),
-			modificado_em = i64(estado.st_mtim.tv_sec),
-		}
-		if posix.S_ISLNK(estado.st_mode) {
-			alvo: [posix.PATH_MAX]u8
-			if tamanho := posix.readlink(caminho_c, raw_data(alvo[:]), len(alvo)); tamanho > 0 {
-				entrada.alvo_link = strings.clone(string(alvo[:tamanho]), context.temp_allocator)
-			}
-			do_alvo: posix.stat_t
-			entrada.eh_pasta = posix.stat(caminho_c, &do_alvo) == .OK && posix.S_ISDIR(do_alvo.st_mode)
-		}
-		return entrada, true
-	}
 }
 
 @(private)
@@ -246,38 +186,6 @@ comparar_sem_caixa :: proc "contextless" (a, b: string) -> int {
 @(private)
 minuscula :: proc "contextless" (c: u8) -> u8 {
 	return 'A' <= c && c <= 'Z' ? c + ('a' - 'A') : c
-}
-
-// Como o lstat: um link quebrado também existe.
-existe :: proc(caminho: string) -> bool {
-	when ODIN_OS == .Windows {
-		_, erro := os.lstat(caminho, context.temp_allocator)
-		return erro == nil
-	} else {
-		estado: posix.stat_t
-		return posix.lstat(strings.clone_to_cstring(caminho, context.temp_allocator), &estado) == .OK
-	}
-}
-
-// Apaga para sempre. Uma pasta vai com tudo o que tem dentro; um link para
-// pasta só perde o link.
-apagar_caminho :: proc(caminho: string) -> os.Error {
-	when ODIN_OS == .Windows {
-		estado, erro := os.lstat(caminho, context.temp_allocator)
-		if erro != nil {
-			return erro
-		}
-		if estado.type == .Directory {
-			return os.remove_all(caminho)
-		}
-		return os.remove(caminho)
-	} else {
-		estado: posix.stat_t
-		if posix.lstat(strings.clone_to_cstring(caminho, context.temp_allocator), &estado) == .OK && posix.S_ISDIR(estado.st_mode) {
-			return os.remove_all(caminho)
-		}
-		return os.remove(caminho)
-	}
 }
 
 // Destino de mover ou copiar: numa pasta que já existe, vai para dentro dela

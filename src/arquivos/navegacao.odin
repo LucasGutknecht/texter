@@ -23,8 +23,14 @@ Tag :: struct {
 
 // Lê "caminho:linha:coluna:texto" ou "caminho:linha:texto".
 ler_local :: proc(texto: string) -> (local: Local, ok: bool) {
-	fim_caminho := strings.index_byte(texto, ':')
-	if fim_caminho <= 0 {
+	inicio_caminho := 0
+	when ODIN_OS == .Windows {
+		if len(texto) >= 2 && texto[1] == ':' {
+			inicio_caminho = 2
+		}
+	}
+	fim_caminho := strings.index_byte(texto[inicio_caminho:], ':') + inicio_caminho
+	if fim_caminho <= inicio_caminho {
 		return {}, false
 	}
 	local.caminho = texto[:fim_caminho]
@@ -130,14 +136,25 @@ achar_arquivo_tags :: proc(pasta: string) -> (caminho: string, ok: bool) {
 achar_programa :: proc(nome: string) -> (caminho: string, ok: bool) {
 	pastas := make([dynamic]string, context.temp_allocator)
 	caminhos := os.get_env("PATH", context.temp_allocator)
-	for pasta in strings.split_iterator(&caminhos, ":") {
+	SEPARADOR_PATH :: ";" when ODIN_OS == .Windows else ":"
+	for pasta in strings.split_iterator(&caminhos, SEPARADOR_PATH) {
 		append(&pastas, pasta)
 	}
-	append(&pastas, ..PASTAS_EXTRAS_PROGRAMAS[:])
+	when ODIN_OS != .Windows {
+		append(&pastas, ..PASTAS_EXTRAS_PROGRAMAS[:])
+	}
 	for pasta in pastas {
 		candidato, _ := os.join_path({pasta, nome}, context.temp_allocator)
 		if os.is_file(candidato) {
 			return candidato, true
+		}
+		when ODIN_OS == .Windows {
+			if !strings.has_suffix(nome, ".exe") {
+				executavel, _ := os.join_path({pasta, strings.concatenate({nome, ".exe"}, context.temp_allocator)}, context.temp_allocator)
+				if os.is_file(executavel) {
+					return executavel, true
+				}
+			}
 		}
 	}
 	return "", false

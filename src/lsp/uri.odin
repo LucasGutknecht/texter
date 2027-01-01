@@ -8,10 +8,31 @@ PREFIXO_URI :: "file://"
 // Caminho absoluto -> URI file://, com percent-encoding de tudo que não é
 // caractere seguro em caminho.
 uri_de_caminho :: proc(caminho: string, alocador := context.temp_allocator) -> string {
+	caminho := caminho
 	hexadecimal := "0123456789ABCDEF"
 	construtor := strings.builder_make(alocador)
 	strings.write_string(&construtor, PREFIXO_URI)
-	for valor in transmute([]u8)caminho {
+	drive := false
+	when ODIN_OS == .Windows {
+		drive = len(caminho) >= 2 && caminho[1] == ':'
+		if strings.has_prefix(caminho, `\\`) || strings.has_prefix(caminho, "//") {
+			caminho = caminho[2:] // autoridade UNC já sucede file://
+		}
+		if drive {
+			strings.write_byte(&construtor, '/')
+		}
+	}
+	for valor, i in transmute([]u8)caminho {
+		valor := valor
+		when ODIN_OS == .Windows {
+			if valor == '\\' {
+				valor = '/'
+			}
+			if drive && i == 1 {
+				strings.write_byte(&construtor, ':')
+				continue
+			}
+		}
 		if eh_seguro_em_uri(valor) {
 			strings.write_byte(&construtor, valor)
 			continue
@@ -45,7 +66,15 @@ caminho_de_uri :: proc(uri: string, alocador := context.temp_allocator) -> (cami
 		strings.write_byte(&construtor, u8(valor))
 		i += 2
 	}
-	return strings.to_string(construtor), true
+	caminho = strings.to_string(construtor)
+	when ODIN_OS == .Windows {
+		if len(caminho) >= 3 && caminho[0] == '/' && caminho[2] == ':' {
+			caminho = caminho[1:]
+		} else if len(caminho) > 0 && caminho[0] != '/' {
+			caminho = strings.concatenate({"//", caminho}, alocador)
+		}
+	}
+	return caminho, true
 }
 
 @(private)

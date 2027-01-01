@@ -10,26 +10,41 @@ testar_listar_pasta_ordena_e_marca_pastas :: proc(t: ^testing.T) {
 	testing.expect_value(t, os.write_entire_file(juntar(pasta, "b.txt"), "b"), nil)
 	testing.expect_value(t, os.write_entire_file(juntar(pasta, "A.txt"), "a"), nil)
 	testing.expect_value(t, os.make_directory(juntar(pasta, "src")), nil)
-	testing.expect_value(t, os.symlink(juntar(pasta, "src"), juntar(pasta, "atalho")), nil)
+	when ODIN_OS != .Windows {
+		testing.expect_value(t, os.symlink(juntar(pasta, "src"), juntar(pasta, "atalho")), nil)
+	}
 
 	listagem, erro := listar_pasta(pasta)
 	defer destruir_listagem(&listagem)
 	testing.expect_value(t, erro, nil)
-	testing.expect_value(t, len(listagem.entradas), 4)
-	nomes := [?]string{"A.txt", "atalho", "b.txt", "src"}
-	pastas := [?]bool{false, true, false, true}
-	for nome, i in nomes {
-		testing.expect_value(t, listagem.entradas[i].nome, nome)
-		testing.expect_value(t, listagem.entradas[i].eh_pasta, pastas[i])
+	when ODIN_OS == .Windows {
+		testing.expect_value(t, len(listagem.entradas), 3)
+		nomes := [?]string{"A.txt", "b.txt", "src"}
+		pastas := [?]bool{false, false, true}
+		for nome, i in nomes {
+			testing.expect_value(t, listagem.entradas[i].nome, nome)
+			testing.expect_value(t, listagem.entradas[i].eh_pasta, pastas[i])
+		}
+		testing.expect_value(t, listagem.entradas[1].tamanho, 1)
+	} else {
+		testing.expect_value(t, len(listagem.entradas), 4)
+		nomes := [?]string{"A.txt", "atalho", "b.txt", "src"}
+		pastas := [?]bool{false, true, false, true}
+		for nome, i in nomes {
+			testing.expect_value(t, listagem.entradas[i].nome, nome)
+			testing.expect_value(t, listagem.entradas[i].eh_pasta, pastas[i])
+		}
+		testing.expect_value(t, listagem.entradas[1].alvo_link, juntar(pasta, "src"))
+		testing.expect_value(t, listagem.entradas[2].tamanho, 1)
 	}
-	testing.expect_value(t, listagem.entradas[1].alvo_link, juntar(pasta, "src"))
-	testing.expect_value(t, listagem.entradas[2].tamanho, 1)
 	testing.expect_value(t, listagem.entradas[0].alvo_link, "")
 }
 
 @(test)
 testar_listar_pasta_inexistente :: proc(t: ^testing.T) {
-	_, erro := listar_pasta("/nao/existe/texter")
+	pasta := criar_pasta_teste(t)
+	defer os.remove_all(pasta)
+	_, erro := listar_pasta(juntar(pasta, "nao-existe"))
 	testing.expect_value(t, erro, os.Error(.Not_Exist))
 }
 
@@ -86,22 +101,24 @@ testar_subir_pasta :: proc(t: ^testing.T) {
 	testing.expect_value(t, subir_pasta("a/"), "")
 }
 
-@(test)
-testar_apagar_link_preserva_pasta_alvo :: proc(t: ^testing.T) {
-	pasta := criar_pasta_teste(t)
-	defer os.remove_all(pasta)
-	alvo := juntar(pasta, "alvo")
-	testing.expect_value(t, os.make_directory(alvo), nil)
-	testing.expect_value(t, os.write_entire_file(juntar(alvo, "dentro.txt"), "x"), nil)
-	link := juntar(pasta, "link")
-	testing.expect_value(t, os.symlink(alvo, link), nil)
+when ODIN_OS != .Windows {
+	@(test)
+	testar_apagar_link_preserva_pasta_alvo :: proc(t: ^testing.T) {
+		pasta := criar_pasta_teste(t)
+		defer os.remove_all(pasta)
+		alvo := juntar(pasta, "alvo")
+		testing.expect_value(t, os.make_directory(alvo), nil)
+		testing.expect_value(t, os.write_entire_file(juntar(alvo, "dentro.txt"), "x"), nil)
+		link := juntar(pasta, "link")
+		testing.expect_value(t, os.symlink(alvo, link), nil)
 
-	testing.expect_value(t, apagar_caminho(link), nil)
-	testing.expect(t, !existe(link))
-	testing.expect(t, existe(juntar(alvo, "dentro.txt")))
+		testing.expect_value(t, apagar_caminho(link), nil)
+		testing.expect(t, !existe(link))
+		testing.expect(t, existe(juntar(alvo, "dentro.txt")))
 
-	testing.expect_value(t, apagar_caminho(alvo), nil)
-	testing.expect(t, !existe(alvo))
+		testing.expect_value(t, apagar_caminho(alvo), nil)
+		testing.expect(t, !existe(alvo))
+	}
 }
 
 @(test)
@@ -128,4 +145,18 @@ testar_filtrar_por_nome :: proc(t: ^testing.T) {
 	filtrar_por_nome(entradas[:], "git", &visiveis)
 	testing.expect_value(t, len(visiveis), 1)
 	testing.expect_value(t, visiveis[0], 0)
+}
+
+when ODIN_OS == .Windows {
+	@(test)
+	testar_caminho_windows :: proc(t: ^testing.T) {
+		testing.expect_value(t, barras_de_caminho(`C:\Users\eu`), "C:/Users/eu")
+		pasta, termo := separar_caminho(`C:\Users\eu\arq`)
+		testing.expect_value(t, pasta, `C:\Users\eu\`)
+		testing.expect_value(t, termo, "arq")
+		testing.expect_value(t, subir_pasta("C:/"), "C:/")
+		novo, ok := aplicar_atalho_de_pasta("C:/Users//", "C:/Users/eu")
+		testing.expect(t, ok)
+		testing.expect_value(t, novo, "C:/")
+	}
 }

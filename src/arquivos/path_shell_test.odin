@@ -14,13 +14,15 @@ testar_extrair_path :: proc(t: ^testing.T) {
 	testing.expect(t, !ok)
 }
 
-@(test)
-testar_executar_shell :: proc(t: ^testing.T) {
-	saida, erro := executar_shell({"/bin/sh", "-c", COMANDO_PATH})
-	testing.expect_value(t, erro, nil)
-	_, ok := extrair_path(saida)
-	testing.expect(t, ok)
+when ODIN_OS != .Windows {
+	@(test)
+	testar_executar_shell :: proc(t: ^testing.T) {
+		saida, erro := executar_shell({"/bin/sh", "-c", COMANDO_PATH})
+		testing.expect_value(t, erro, nil)
+		_, ok := extrair_path(saida)
+		testing.expect(t, ok)
 
-	_, erro = executar_shell({"/bin/sh", "-c", "exit 1"})
-	testing.expect(t, erro != nil)
+		_, erro = executar_shell({"/bin/sh", "-c", "exit 1"})
+		testing.expect(t, erro != nil)
+	}
 }

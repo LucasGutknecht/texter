@@ -4,7 +4,11 @@ import "core:encoding/endian"
 import "core:os"
 import "core:strconv"
 import "core:strings"
-import "core:sys/posix"
+when ODIN_OS != .Windows {
+	import "core:sys/posix"
+} else {
+	import win32 "core:sys/windows"
+}
 import "core:time"
 
 // Diário de recuperação: um arquivo por aba com alterações não salvas, com a
@@ -173,7 +177,23 @@ processo_vivo :: proc(pid: int) -> bool {
 		return true
 	}
 	// Sinal 0 só verifica se o processo existe; EPERM significa que existe, de outro usuário.
-	return posix.kill(posix.pid_t(pid), posix.Signal(0)) == .OK || posix.errno() == .EPERM
+	when ODIN_OS == .Windows {
+		if pid <= 0 || u64(pid) > u64(max(u32)) {
+			return false
+		}
+		handle := win32.OpenProcess(win32.PROCESS_QUERY_LIMITED_INFORMATION, false, u32(pid))
+		if handle == nil {
+			return win32.GetLastError() == win32.ERROR_ACCESS_DENIED
+		}
+		defer win32.CloseHandle(handle)
+		codigo: win32.DWORD
+		if !win32.GetExitCodeProcess(handle, &codigo) {
+			return false
+		}
+		return codigo == 259 // STILL_ACTIVE
+	} else {
+		return posix.kill(posix.pid_t(pid), posix.Signal(0)) == .OK || posix.errno() == .EPERM
+	}
 }
 
 @(private)

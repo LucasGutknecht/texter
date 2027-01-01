@@ -16,7 +16,11 @@ COMANDO_PATH :: `printf '\n` + MARCA_PATH + `%s\n' "$PATH"`
 // Quem abre pelo terminal já herda o PATH certo, e ali um shell interativo
 // disputaria o terminal com o do usuário.
 aberto_fora_do_terminal :: proc() -> bool {
-	return os.get_env("TERM", context.temp_allocator) == ""
+	when ODIN_OS == .Windows {
+		return false // o Windows já fornece o PATH ao processo gráfico
+	} else {
+		return os.get_env("TERM", context.temp_allocator) == ""
+	}
 }
 
 // Troca o PATH deste processo pelo do shell do usuário; os filhos o herdam.

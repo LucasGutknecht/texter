@@ -1,0 +1,22 @@
+param([switch]$Test)
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+New-Item -ItemType Directory -Force bin | Out-Null
+odin version
+if ($LASTEXITCODE -ne 0) { throw 'O compilador Odin não está no PATH.' }
+if ($Test) {
+    foreach ($package in @('src/editor', 'src/arquivos', 'src/lsp', 'src/interface')) {
+        & odin test $package -o:speed
+        if ($LASTEXITCODE -ne 0) { throw "Falha nos testes de $package." }
+    }
+}
+& odin build src -out:bin/texter.exe -target:windows_amd64 -o:size -subsystem:windows -vet -strict-style
+if ($LASTEXITCODE -ne 0) { throw 'Falha na compilação do Texter.' }
+$file = Get-Item bin/texter.exe
+$bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+$offset = [BitConverter]::ToInt32($bytes, 0x3c)
+if ($bytes[0] -ne 0x4d -or $bytes[1] -ne 0x5a -or [BitConverter]::ToUInt32($bytes, $offset) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes, $offset+4) -ne 0x8664) {
+    throw 'O arquivo gerado não é um executável PE Windows x64.'
+}
+Write-Host ("texter.exe: {0:N0} bytes" -f $file.Length)
+Get-FileHash -Algorithm SHA256 $file.FullName

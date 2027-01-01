@@ -6,7 +6,9 @@ import "core:bytes"
 import "core:io"
 import "core:os"
 import "core:strings"
-import "core:sys/posix"
+when ODIN_OS != .Windows {
+	import "core:sys/posix"
+}
 import "core:time"
 
 Erro_Arquivo :: enum u8 {
@@ -134,12 +136,35 @@ salvar_atomico :: proc(caminho: string, partes: ..[]u8) -> (info: Info_Disco, er
 
 // Caminho real, sem links; se o arquivo ainda não existe, o próprio caminho.
 resolver_link :: proc(caminho: string) -> string {
-	caminho_c := strings.clone_to_cstring(caminho, context.temp_allocator)
-	resolvido: [posix.PATH_MAX]u8
-	if posix.realpath(caminho_c, raw_data(resolvido[:])) == nil {
+	when ODIN_OS == .Windows {
+		// Resolve o destino de links e junctions, sem substituir o link ao salvar.
+		destino := caminho
+		for _ in 0 ..< 40 {
+			estado, erro := os.lstat(destino, context.temp_allocator)
+			if erro != nil || estado.type != .Symlink {
+				return destino
+			}
+			alvo, erro_alvo := os.read_link(destino, context.temp_allocator)
+			if erro_alvo != nil || alvo == "" {
+				return caminho
+			}
+			if !os.is_absolute_path(alvo) {
+				alvo, erro_alvo = os.join_path({os.dir(destino), alvo}, context.temp_allocator)
+				if erro_alvo != nil {
+					return caminho
+				}
+			}
+			destino = alvo
+		}
 		return caminho
+	} else {
+		caminho_c := strings.clone_to_cstring(caminho, context.temp_allocator)
+		resolvido: [posix.PATH_MAX]u8
+		if posix.realpath(caminho_c, raw_data(resolvido[:])) == nil {
+			return caminho
+		}
+		return strings.clone_from_cstring(cstring(raw_data(resolvido[:])), context.temp_allocator)
 	}
-	return strings.clone_from_cstring(cstring(raw_data(resolvido[:])), context.temp_allocator)
 }
 
 // Como os.get_absolute_path, mas aceita um arquivo que ainda não existe (o
@@ -147,6 +172,13 @@ resolver_link :: proc(caminho: string) -> string {
 // o arquivo novo já tem o caminho canônico que terá depois de salvo, e a busca
 // por aba já aberta com esse caminho continua valendo.
 caminho_absoluto :: proc(caminho: string, alocador := context.allocator) -> (absoluto: string, erro: os.Error) {
+	when ODIN_OS == .Windows {
+		completo := os.get_absolute_path(caminho, context.temp_allocator) or_return
+		if !os.exists(completo) && !os.is_dir(os.dir(completo)) {
+			return "", .Not_Exist
+		}
+		return strings.clone(completo, alocador), nil
+	}
 	absoluto, erro = os.get_absolute_path(caminho, alocador)
 	if erro != .Not_Exist {
 		return
@@ -168,7 +200,11 @@ gravar_e_fechar :: proc(arquivo: ^os.File, permissoes: os.Permissions, partes: [
 	for parte in partes {
 		_ = os.write(arquivo, parte) or_return
 	}
-	os.fchange_mode(arquivo, permissoes) or_return
+	// No Windows, as permissões ACL são herdadas da pasta e não são POSIX.
+	// A troca de um arquivo somente leitura continua sujeita às regras do Windows.
+	when ODIN_OS != .Windows {
+		os.fchange_mode(arquivo, permissoes) or_return
+	}
 	return sincronizar_com_disco(arquivo)
 }
 

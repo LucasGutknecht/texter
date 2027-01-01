@@ -82,14 +82,14 @@ abrir_barra :: proc(app: ^Aplicacao, modo: Modo_Entrada) {
 	switch modo {
 	case .Nenhum, .Substituir:
 	case .Abrir, .Salvar_Como, .Criar_Pasta, .Novo_Arquivo:
-		pasta := pasta_da_aba(aba)
+		pasta := arquivos.barras_de_caminho(pasta_da_aba(aba))
 		append(&barra.texto, pasta)
 		if !strings.has_suffix(pasta, "/") {
 			append(&barra.texto, "/")
 		}
 		atualizar_candidatos(app)
 	case .Renomear, .Copiar:
-		append(&barra.texto, app.caminho_pendente)
+		append(&barra.texto, arquivos.barras_de_caminho(app.caminho_pendente))
 		atualizar_candidatos(app)
 	case .Filtrar_Pasta:
 		append(&barra.texto, ..aba.filtro[:])
@@ -115,6 +115,12 @@ processar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 	if modificadores.comando {
 		if acionada(.V) {
 			for valor in transmute([]u8)string(rl.GetClipboardText()) {
+				valor := valor
+				when ODIN_OS == .Windows {
+					if eh_modo_caminho(barra.modo) && valor == '\\' {
+						valor = '/'
+					}
+				}
 				if valor != '\n' && valor != '\r' {
 					append(&barra.texto, valor)
 				}
@@ -124,6 +130,11 @@ processar_barra :: proc(app: ^Aplicacao, modificadores: Modificadores) {
 		for rl.GetCharPressed() != 0 {}
 	} else {
 		for caractere := proximo_caractere(); caractere != 0; caractere = proximo_caractere() {
+			when ODIN_OS == .Windows {
+				if eh_modo_caminho(barra.modo) && caractere == '\\' {
+					caractere = '/'
+				}
+			}
 			codificado, tamanho := utf8.encode_rune(caractere)
 			append(&barra.texto, ..codificado[:tamanho])
 			mudou = true

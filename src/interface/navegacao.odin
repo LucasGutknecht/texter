@@ -211,7 +211,7 @@ palavra_sob_cursor :: proc(app: ^Aplicacao) -> (string, bool) {
 @(private)
 local_da_tag :: proc(pasta_tags: string, tag: arquivos.Tag) -> (local: arquivos.Local) {
 	local.caminho = tag.arquivo
-	if !strings.has_prefix(tag.arquivo, "/") {
+	if !os.is_absolute_path(tag.arquivo) {
 		local.caminho, _ = os.join_path({pasta_tags, tag.arquivo}, context.temp_allocator)
 	}
 	conteudo, erro := os.read_entire_file(local.caminho, context.temp_allocator)
@@ -289,7 +289,7 @@ abrir_local_sob_cursor :: proc(app: ^Aplicacao, aba: ^Aba) {
 		return
 	}
 	caminho := local.caminho
-	if !strings.has_prefix(caminho, "/") {
+	if !os.is_absolute_path(caminho) {
 		caminho, _ = os.join_path({aba.raiz_locais, caminho}, context.temp_allocator)
 	}
 	abrir_local(app, caminho, local.linha, local.coluna)

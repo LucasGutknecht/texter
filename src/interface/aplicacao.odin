@@ -2,7 +2,9 @@ package interface
 
 import "core:os"
 import "core:strings"
-import "core:sys/posix"
+when ODIN_OS != .Windows {
+	import "core:sys/posix"
+}
 import "core:time"
 import rl "vendor:raylib"
 
@@ -107,7 +109,9 @@ executar :: proc(argumentos: []string) -> int {
 	rl.EnableEventWaiting()
 	corrigir_acento_pendente()
 	// Escrever no pipe de um servidor de linguagem que morreu não pode derrubar o editor.
-	posix.signal(.SIGPIPE, auto_cast posix.SIG_IGN)
+	when ODIN_OS != .Windows {
+		posix.signal(.SIGPIPE, auto_cast posix.SIG_IGN)
+	}
 
 	registrador, erro_registro := arquivos.abrir_registro()
 	if erro_registro != nil {

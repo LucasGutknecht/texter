@@ -28,7 +28,15 @@ VARIAVEL_FONTE :: "TEXTER_FONTE"
 carregar_fonte :: proc(tamanho: f32) -> (fonte: Fonte, aviso: string) {
 	caminho := os.get_env(VARIAVEL_FONTE, context.temp_allocator)
 	if caminho == "" {
-		caminho = FONTE_DO_SISTEMA
+		when ODIN_OS == .Windows {
+			raiz := os.get_env("WINDIR", context.temp_allocator)
+			if raiz == "" {
+				raiz = "C:/Windows"
+			}
+			caminho, _ = os.join_path({raiz, "Fonts", "consola.ttf"}, context.temp_allocator)
+		} else {
+			caminho = FONTE_DO_SISTEMA
+		}
 	}
 	escala := rl.GetWindowScaleDPI().x
 

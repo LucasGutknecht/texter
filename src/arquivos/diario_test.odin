@@ -25,7 +25,11 @@ testar_diario_ida_e_volta :: proc(t: ^testing.T) {
 	testing.expect_value(t, string(registros), "registros")
 
 	estado, _ := os.stat(caminho, context.temp_allocator)
-	testing.expect_value(t, estado.mode, PERMISSOES_DIARIO)
+	when ODIN_OS != .Windows {
+		testing.expect_value(t, estado.mode, PERMISSOES_DIARIO)
+	} else {
+		testing.expect_value(t, estado.type, os.File_Type.Regular)
+	}
 }
 
 @(test)

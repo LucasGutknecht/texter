@@ -2,7 +2,12 @@ package interface
 
 import "core:os"
 import "core:strings"
-import "core:sys/posix"
+import "core:time"
+when ODIN_OS != .Windows {
+	import "core:sys/posix"
+} else {
+	import win32 "core:sys/windows"
+}
 
 import "../arquivos"
 import "../editor"
@@ -195,7 +200,7 @@ montar_listagem :: proc(aba: ^Aba) -> (texto: []u8, coluna_nome: int) {
 		usuarios = make([dynamic]Nome_Do_Id, context.temp_allocator),
 		grupos = make([dynamic]Nome_Do_Id, context.temp_allocator),
 	}
-	agora := i64(posix.time(nil))
+	agora := time.to_unix_seconds(time.now())
 	ponto, _ := arquivos.ler_entrada(pasta, ".")
 	ponto_ponto, _ := arquivos.ler_entrada(strings.concatenate({pasta, "/.."}, context.temp_allocator), "..")
 	append(&linhas, linha_ls(ponto, &nomes, agora), linha_ls(ponto_ponto, &nomes, agora))
@@ -259,8 +264,12 @@ nome_do_usuario :: proc(nomes: ^Cache_Nomes, uid: u32) -> string {
 		return nome
 	}
 	nome := numero_como_texto(uid)
-	if registro := posix.getpwuid(posix.uid_t(uid)); registro != nil {
-		nome = strings.clone_from_cstring(registro.pw_name, context.temp_allocator)
+	when ODIN_OS != .Windows {
+		if registro := posix.getpwuid(posix.uid_t(uid)); registro != nil {
+			nome = strings.clone_from_cstring(registro.pw_name, context.temp_allocator)
+		}
+	} else {
+		nome = "-" // o identificador POSIX não existe no Windows
 	}
 	append(&nomes.usuarios, Nome_Do_Id{uid, nome})
 	return nome
@@ -272,8 +281,12 @@ nome_do_grupo :: proc(nomes: ^Cache_Nomes, gid: u32) -> string {
 		return nome
 	}
 	nome := numero_como_texto(gid)
-	if registro := posix.getgrgid(posix.gid_t(gid)); registro != nil {
-		nome = strings.clone_from_cstring(registro.gr_name, context.temp_allocator)
+	when ODIN_OS != .Windows {
+		if registro := posix.getgrgid(posix.gid_t(gid)); registro != nil {
+			nome = strings.clone_from_cstring(registro.gr_name, context.temp_allocator)
+		}
+	} else {
+		nome = "-" // o identificador POSIX não existe no Windows
 	}
 	append(&nomes.grupos, Nome_Do_Id{gid, nome})
 	return nome
@@ -299,15 +312,27 @@ numero_como_texto :: proc(numero: u32) -> string {
 
 @(private)
 data_local :: proc(segundos: i64) -> arquivos.Data_Hora {
-	instante := posix.time_t(segundos)
-	partes: posix.tm
-	posix.localtime_r(&instante, &partes)
-	return {
-		ano = int(partes.tm_year) + 1900,
-		mes = int(partes.tm_mon) + 1,
-		dia = int(partes.tm_mday),
-		hora = int(partes.tm_hour),
-		minuto = int(partes.tm_min),
+	when ODIN_OS == .Windows {
+		// FILETIME tem unidades de 100 ns desde 1601, em UTC.
+		valor := u64(segundos + 11644473600) * 10000000
+		arquivo := win32.FILETIME{u32(valor & 0xffffffff), u32(valor >> 32)}
+		utc, local: win32.SYSTEMTIME
+		if !win32.FileTimeToSystemTime(&arquivo, &utc) ||
+		   !win32.SystemTimeToTzSpecificLocalTime(nil, &utc, &local) {
+			return {}
+		}
+		return {int(local.year), int(local.month), int(local.day), int(local.hour), int(local.minute)}
+	} else {
+		instante := posix.time_t(segundos)
+		partes: posix.tm
+		posix.localtime_r(&instante, &partes)
+		return {
+			ano = int(partes.tm_year) + 1900,
+			mes = int(partes.tm_mon) + 1,
+			dia = int(partes.tm_mday),
+			hora = int(partes.tm_hour),
+			minuto = int(partes.tm_min),
+		}
 	}
 }
 
@@ -407,7 +432,7 @@ abrir_entrada :: proc(app: ^Aplicacao, aba: ^Aba) {
 
 @(private)
 subir_diretorio :: proc(app: ^Aplicacao, aba: ^Aba) {
-	if aba.diretorio == "/" {
+	if aba.diretorio == "/" || os.dir(aba.diretorio) == aba.diretorio {
 		return
 	}
 	atual := strings.clone(aba.diretorio, context.temp_allocator)

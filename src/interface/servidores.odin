@@ -4,6 +4,10 @@ import "core:os"
 import "core:strconv"
 import "core:strings"
 import "core:time"
+when ODIN_OS == .Windows {
+	import win32 "core:sys/windows"
+	import rl "vendor:raylib"
+}
 
 import "../arquivos"
 import "../editor"
@@ -35,16 +39,23 @@ Diagnostico_Aba :: struct {
 // O GLFW dentro da biblioteca estática do raylib tem glfwPostEmptyEvent, que
 // o raylib não expõe. A declaração só precisa de uma biblioteca já ligada
 // para existir; quem fornece o símbolo é o libraylib.a.
-foreign import glfw_do_raylib "system:Cocoa.framework"
+when ODIN_OS == .Windows {
+	// A fila de mensagens do HWND acorda o glfwWaitEvents da janela.
+	acordar_interface :: proc "c" () {
+		win32.PostMessageW(win32.HWND(rl.GetWindowHandle()), 0, 0, 0)
+	}
+} else {
+	foreign import glfw_do_raylib "system:Cocoa.framework"
 
-@(default_calling_convention = "c")
-foreign glfw_do_raylib {
-	glfwPostEmptyEvent :: proc() ---
-}
+	@(default_calling_convention = "c")
+	foreign glfw_do_raylib {
+		glfwPostEmptyEvent :: proc() ---
+	}
 
-// Chamado pela thread de leitura do LSP: tira a interface da espera por eventos.
-acordar_interface :: proc "c" () {
-	glfwPostEmptyEvent()
+	// Chamado pela thread de leitura do LSP: tira a interface da espera por eventos.
+	acordar_interface :: proc "c" () {
+		glfwPostEmptyEvent()
+	}
 }
 
 // Liga a aba ao servidor da linguagem dela (iniciando-o, se preciso). Sem

@@ -60,7 +60,7 @@ ler_entrada :: proc(caminho, nome: string) -> (entrada: Entrada_Pasta, ok: bool)
 		return {}, false
 	}
 	modo := transmute(u32)estado.mode
-	switch estado.type {
+	#partial switch estado.type {
 	case .Directory: modo |= 0o040000
 	case .Symlink:   modo |= 0o120000
 	case:            modo |= 0o100000

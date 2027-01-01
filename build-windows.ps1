@@ -4,14 +4,16 @@ Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force bin | Out-Null
 odin version
 if ($LASTEXITCODE -ne 0) { throw 'O compilador Odin não está no PATH.' }
+$failures = @()
+& odin build src -out:bin/texter.exe -target:windows_amd64 -o:size -subsystem:windows -vet -strict-style
+if ($LASTEXITCODE -ne 0) { $failures += 'build' }
 if ($Test) {
     foreach ($package in @('src/editor', 'src/arquivos', 'src/lsp', 'src/interface')) {
         & odin test $package -o:speed
-        if ($LASTEXITCODE -ne 0) { throw "Falha nos testes de $package." }
+        if ($LASTEXITCODE -ne 0) { $failures += $package }
     }
 }
-& odin build src -out:bin/texter.exe -target:windows_amd64 -o:size -subsystem:windows -vet -strict-style
-if ($LASTEXITCODE -ne 0) { throw 'Falha na compilação do Texter.' }
+if ($failures.Count -gt 0) { throw ("Falhas: " + ($failures -join ', ')) }
 $file = Get-Item bin/texter.exe
 $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
 $offset = [BitConverter]::ToInt32($bytes, 0x3c)

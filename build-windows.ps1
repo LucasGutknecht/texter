@@ -5,11 +5,18 @@ New-Item -ItemType Directory -Force bin | Out-Null
 odin version
 if ($LASTEXITCODE -ne 0) { throw 'O compilador Odin não está no PATH.' }
 $failures = @()
-& odin build src -out:bin/texter.exe -target:windows_amd64 -linker:msvc -o:size -subsystem:windows -vet -strict-style
+# O raylib distribuído pelo Odin exclui libcmt. Evita misturar o UCRT estático
+# com o UCRT dinâmico que o runtime Odin usa no Windows.
+$raylibLinker = '-extra-linker-flags:/NODEFAULTLIB:libucrt.lib /NODEFAULTLIB:libvcruntime.lib /DEFAULTLIB:msvcrt.lib'
+& odin build src -out:bin/texter.exe -target:windows_amd64 -linker:msvc -o:size -subsystem:windows -vet -strict-style $raylibLinker
 if ($LASTEXITCODE -ne 0) { $failures += 'build' }
 if ($Test) {
     foreach ($package in @('src/editor', 'src/arquivos', 'src/lsp', 'src/interface')) {
-        & odin test $package -linker:msvc -o:speed
+        if ($package -eq 'src/interface') {
+            & odin test $package -linker:msvc -o:speed $raylibLinker
+        } else {
+            & odin test $package -linker:msvc -o:speed
+        }
         if ($LASTEXITCODE -ne 0) { $failures += $package }
     }
 }

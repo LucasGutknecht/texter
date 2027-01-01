@@ -1,7 +1,6 @@
 package interface
 
 import win32 "core:sys/windows"
-import rl "vendor:raylib"
 import "../arquivos"
 
 ignorar_sigpipe :: proc() {}
@@ -41,9 +40,16 @@ nome_do_grupo :: proc(nomes: ^Cache_Nomes, gid: u32) -> string {
 	return nome
 }
 
-// A fila de mensagens do HWND acorda o glfwWaitEvents da janela.
+// O GLFW está ligado estaticamente com o raylib, assim como no macOS.
+foreign import glfw_do_raylib "system:Kernel32.lib"
+
+@(default_calling_convention = "c")
+foreign glfw_do_raylib {
+	glfwPostEmptyEvent :: proc() ---
+}
+
 acordar_interface :: proc "c" () {
-	win32.PostMessageW(win32.HWND(rl.GetWindowHandle()), 0, 0, 0)
+	glfwPostEmptyEvent()
 }
 
 // O Windows entrega os caracteres compostos pelo GLFW.
